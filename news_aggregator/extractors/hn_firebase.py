@@ -39,6 +39,7 @@ class HackerNewsExtractor(SourceExtractor):
                     url=url,
                     source=self.source_name,
                     score=item.get("score", 0),
+                    source_type="voting",
                 )
             )
 

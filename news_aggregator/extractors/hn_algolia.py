@@ -46,6 +46,7 @@ class HackerNewsAlgoliaExtractor(SourceExtractor):
                     url=url,
                     source=self.source_name,
                     score=hit.get("points", 0),
+                    source_type="voting",
                 )
             )
 
