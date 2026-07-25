@@ -58,6 +58,13 @@ class SourceConfig:
 SOURCE_REGISTRY: list[SourceConfig] = [
     # ---- Voting sources ----
     SourceConfig(
+        name="HuggingFace Papers",
+        source_type=SourceType.VOTING,
+        extractor_cls="hf_papers.HuggingFacePapersExtractor",
+        domain="huggingface.co",
+        limit=5,
+    ),
+    SourceConfig(
         name="Hacker News",
         source_type=SourceType.VOTING,
         extractor_cls="hn_firebase.HackerNewsExtractor",  # resolved lazily
@@ -351,30 +358,20 @@ SOURCE_REGISTRY: list[SourceConfig] = [
         domain="stripe.com",
         limit=5,
     ),
-    # Anthropic — no public RSS feed (Next.js app, no /rss.xml or /feed.xml).
-    # SourceConfig(
-    #     name="Anthropic News",
-    #     source_type=SourceType.EDITORIAL,
-    #     extractor_cls="rss.GenericRSSExtractor",
-    #     extractor_kwargs={
-    #         "name": "Anthropic News",
-    #         "feed_url": "https://www.anthropic.com/news/rss.xml",
-    #     },
-    #     domain="anthropic.com",
-    #     limit=5,
-    # ),
-    # Uber Engineering — no public RSS feed (406 on every pattern tried).
-    # SourceConfig(
-    #     name="Uber Engineering",
-    #     source_type=SourceType.EDITORIAL,
-    #     extractor_cls="rss.GenericRSSExtractor",
-    #     extractor_kwargs={
-    #         "name": "Uber Engineering",
-    #         "feed_url": "https://www.uber.com/en-US/blog/engineering/feed/",
-    #     },
-    #     domain="uber.com",
-    #     limit=5,
-    # ),
+    SourceConfig(
+        name="Anthropic News",
+        source_type=SourceType.EDITORIAL,
+        extractor_cls="anthropic_news.AnthropicNewsExtractor",
+        domain="anthropic.com",
+        limit=5,
+    ),
+    SourceConfig(
+        name="Uber Engineering",
+        source_type=SourceType.EDITORIAL,
+        extractor_cls="uber_engineering.UberEngineeringExtractor",
+        domain="eng.uber.com",
+        limit=5,
+    ),
     # ---- Medium (per-tag RSS feeds) ----
     SourceConfig(
         name="Medium / AI",
@@ -451,8 +448,8 @@ SOURCE_REGISTRY: list[SourceConfig] = [
         domain="arxiv.org",
         limit=5,
     ),
-    # Papers With Code — RSS feed discontinued (all URLs return HTML).
-    # Consider their JSON API in a future phase.
+    # Papers With Code — RSS feed discontinued.  paperswithcode.com now
+    # redirects to huggingface.co/papers; handled above via HuggingFacePapersExtractor.
 ]
 
 
