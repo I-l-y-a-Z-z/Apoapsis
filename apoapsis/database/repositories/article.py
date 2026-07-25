@@ -1,0 +1,118 @@
+"""Repository for managing articles."""
+
+from typing import List, Optional, Tuple, Any
+import sqlite3
+
+from .base import BaseRepository
+from news_aggregator.extractors import Article
+
+
+class ArticleRepository(BaseRepository):
+
+    def find_by_id(self, article_id: int) -> Optional[sqlite3.Row]:
+        return self._fetchone("SELECT * FROM articles WHERE id = ?", (article_id,))
+
+    def find_by_url(self, url: str) -> Optional[sqlite3.Row]:
+        return self._fetchone("SELECT * FROM articles WHERE url = ?", (url,))
+
+    def find_by_normalised_url(self, normalised_url: str) -> Optional[sqlite3.Row]:
+        """Used to check if an article has been seen before (simulates SeenState)."""
+        return self._fetchone("SELECT * FROM articles WHERE normalised_url = ?", (normalised_url,))
+
+    def get_feed(self, limit: int = 50, offset: int = 0, **filters) -> List[sqlite3.Row]:
+        """Get articles with optional filters."""
+        query = "SELECT * FROM articles WHERE 1=1"
+        params: List[Any] = []
+
+        if filters.get("unread_only"):
+            query += " AND read = 0"
+        if filters.get("bookmarked_only"):
+            query += " AND bookmarked = 1"
+        if filters.get("source_id"):
+            query += " AND source_id = ?"
+            params.append(filters["source_id"])
+        if filters.get("llm_category"):
+            query += " AND llm_category = ?"
+            params.append(filters["llm_category"])
+        if filters.get("user_category_id"):
+            query += " AND user_category_id = ?"
+            params.append(filters["user_category_id"])
+
+        query += " ORDER BY first_seen_at DESC LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
+
+        return self._fetchall(query, tuple(params))
+
+    def bulk_upsert(self, articles_with_source_id: List[Tuple[Article, int]]) -> List[int]:
+        """
+        Upsert a batch of articles.
+        Returns the inserted row IDs.
+        """
+        inserted_ids = []
+        for article, source_id in articles_with_source_id:
+            # We use INSERT OR IGNORE, tracking by canonical URL
+            # If we need updates later, this can become an UPSERT.
+            row = self._fetchone(
+                "SELECT id FROM articles WHERE url = ? OR normalised_url = ?",
+                (article.url, article.normalised_url)
+            )
+            if row:
+                # Exists already (collision in this batch or previous runtime)
+                # Could update score here if we wanted.
+                inserted_ids.append(row["id"])
+            else:
+                cursor = self._execute(
+                    """
+                    INSERT INTO articles (
+                        title, url, normalised_url, source_id, score, source_type, llm_category
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        article.title,
+                        article.url,
+                        article.normalised_url,
+                        source_id,
+                        article.score,
+                        article.source_type,
+                        article.category
+                    )
+                )
+                if cursor.lastrowid:
+                    inserted_ids.append(cursor.lastrowid)
+        return inserted_ids
+
+    def update_content(self, article_id: int, content: str) -> None:
+        self._execute(
+            """
+            UPDATE articles
+            SET content = ?, content_fetched_at = datetime('now'), content_fetch_error = NULL
+            WHERE id = ?
+            """,
+            (content, article_id)
+        )
+
+    def update_content_error(self, article_id: int, error: str) -> None:
+        self._execute(
+            """
+            UPDATE articles
+            SET content_fetch_error = ?, content_fetched_at = datetime('now')
+            WHERE id = ?
+            """,
+            (error, article_id)
+        )
+
+    def set_user_category(self, article_id: int, cat_id: Optional[int]) -> None:
+        self._execute("UPDATE articles SET user_category_id = ?, updated_at = datetime('now') WHERE id = ?",
+                      (cat_id, article_id))
+
+    def set_read(self, article_id: int, read: bool) -> None:
+        self._execute("UPDATE articles SET read = ?, updated_at = datetime('now') WHERE id = ?",
+                      (1 if read else 0, article_id))
+
+    def set_bookmarked(self, article_id: int, bookmarked: bool) -> None:
+        self._execute("UPDATE articles SET bookmarked = ?, updated_at = datetime('now') WHERE id = ?",
+                      (1 if bookmarked else 0, article_id))
+
+    def update_notes(self, article_id: int, notes: str) -> None:
+        self._execute("UPDATE articles SET notes = ?, updated_at = datetime('now') WHERE id = ?",
+                      (notes, article_id))

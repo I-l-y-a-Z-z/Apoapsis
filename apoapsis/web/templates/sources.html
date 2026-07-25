@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+    <hgroup>
+        <h1>Sources</h1>
+        <p>Manage the {{ sources|length }} configured news sources.</p>
+    </hgroup>
+
+    <figure class="overflow-auto">
+        <table role="grid">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Domaine</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Toggle</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for source in sources %}
+                    {% include "components/source_row.html" %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </figure>
+{% endblock %}

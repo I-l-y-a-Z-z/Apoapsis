@@ -1,0 +1,50 @@
+/* Custom styles for Apoapsis */
+
+.article-card {
+    margin-bottom: var(--pico-spacing);
+}
+
+.article-meta {
+    font-size: 0.85rem;
+    color: var(--pico-muted-color);
+    margin-bottom: 0.5rem;
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.badge, .llm-badge {
+    padding: 0.1rem 0.4rem;
+    border-radius: var(--pico-border-radius);
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.badge {
+    background-color: var(--pico-primary-background);
+    color: var(--pico-primary-inverse);
+}
+
+.category-breaking { background-color: #ef4444; color: white; }
+.category-post { background-color: #22c55e; color: white; }
+.category-maybe { background-color: #f59e0b; color: white; }
+.category-ignore { background-color: #6b7280; color: white; }
+.category-none { background-color: var(--pico-muted-color); color: white; }
+
+.content-preview {
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.content-body {
+    background: var(--pico-code-background-color);
+    padding: var(--pico-spacing);
+    border-radius: var(--pico-border-radius);
+}
+
+.article-actions select {
+    margin-bottom: 0;
+    padding: 0.25rem 0.5rem;
+    height: auto;
+}

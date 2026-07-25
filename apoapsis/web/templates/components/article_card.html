@@ -1,0 +1,61 @@
+<article class="article-card" id="article-{{ article.id }}" {% if article.read %}style="opacity: 0.65;"{% endif %}>
+    <header class="article-meta">
+        <span class="badge source-badge">{{ article.source }}</span>
+        {% if article.source_type == 'voting' %}
+            <span class="score">{{ article.score }} pts</span>
+        {% endif %}
+        <span class="llm-badge category-{{ article.llm_category or 'none' }}">
+            {{ article.llm_category or 'unclassified' }}
+        </span>
+        <span class="time">{{ article.first_seen_at|timeago }}</span>
+    </header>
+    <h3>
+        <a href="/articles/{{ article.id }}" hx-get="/articles/{{ article.id }}" hx-target="#main-content" hx-push-url="true">
+            {{ article.title }}
+        </a>
+    </h3>
+    <footer class="article-actions flex" style="display: flex; gap: 0.5rem; align-items: center;">
+        <!-- Read toggle -->
+        <button class="outline" hx-post="/api/articles/{{ article.id }}/read" hx-target="#article-{{ article.id }}" hx-swap="outerHTML"
+                title="Toggle read">
+            {% if article.read %}✓ Read{% else %}○ Unread{% endif %}
+        </button>
+
+        <!-- Bookmark toggle -->
+        <button class="outline" hx-post="/api/articles/{{ article.id }}/bookmark" hx-target="#article-{{ article.id }}" hx-swap="outerHTML"
+                title="Bookmark">
+            {% if article.bookmarked %}★ Bookmarked{% else %}☆ Bookmark{% endif %}
+        </button>
+
+        <!-- User Category -->
+        <select name="user_category"
+                hx-patch="/api/articles/{{ article.id }}/category"
+                hx-trigger="change"
+                hx-target="#article-{{ article.id }}"
+                hx-swap="outerHTML"
+                style="width: auto; max-width: 160px;"
+                aria-label="Assign category">
+            <option value="">-- Categorize --</option>
+            {% for cat in user_categories %}
+            <option value="{{ cat.id }}" {% if article.user_category_id == cat.id %}selected{% endif %}>
+                {{ cat.icon }} {{ cat.name }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <!-- Investigate (content) fetch -->
+        <button class="outline secondary"
+                hx-get="/api/articles/{{ article.id }}/content"
+                hx-target="#article-{{ article.id }} .content-preview"
+                hx-trigger="click"
+                onclick="this.style.display='none'"
+                title="Fetch full article">
+            🔍 Investigate
+        </button>
+    </footer>
+    <div class="content-preview">
+        {% if article.content %}
+        <div class="content-body">{{ article.content[:500] }}{% if article.content|length > 500 %}...{% endif %}</div>
+        {% endif %}
+    </div>
+</article>

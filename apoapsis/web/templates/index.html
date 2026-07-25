@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+    <hgroup>
+        <h1>Tech News Feed</h1>
+        <p>Aggregated from 31+ sources, classified by LLM</p>
+    </hgroup>
+
+    <!-- Filter Bar -->
+    <details>
+        <summary role="button" class="secondary outline">Filters</summary>
+        <form hx-get="/" hx-target="#main-content" hx-push-url="true" hx-trigger="change" class="grid">
+            <label>
+                <input type="checkbox" name="unread" value="true" role="switch" {% if current_unread %}checked{% endif %}>
+                Unread only
+            </label>
+            <label>
+                <input type="checkbox" name="bookmarked" value="true" role="switch" {% if current_bookmarked %}checked{% endif %}>
+                Bookmarked
+            </label>
+            <button type="button" class="outline" onclick="this.closest('form').querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false); this.closest('form').requestSubmit()">Clear filters</button>
+        </form>
+    </details>
+
+    <!-- Feed -->
+    <div id="feed">
+        {% include "components/article_feed.html" %}
+    </div>
+
+    <!-- Infinite scroll trigger -->
+    {% if articles|length >= 50 %}
+    <div hx-get="/?offset={{ articles|length }}" hx-trigger="revealed" hx-target="#feed" hx-swap="beforeend">
+        <article aria-busy="true" style="text-align: center;">Loading more articles...</article>
+    </div>
+    {% endif %}
+{% endblock %}

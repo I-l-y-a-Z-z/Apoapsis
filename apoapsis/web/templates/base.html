@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apoapsis — Tech News Feed</title>
+    <!-- PicoCSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <!-- HTMX -->
+    <script src="https://unpkg.com/htmx.org@2.0.4"
+        integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp"
+        crossorigin="anonymous"></script>
+    <!-- HTMX SSE extension -->
+    <script src="https://unpkg.com/htmx-ext-sse@2.0.0/sse.js"
+        integrity="sha384-+3BwNw67Jt9iTbIcAoWUzCiz4Kjf+c36dGdHMrKYZYQPTm2DHeJZqn3QhRb/qTp"
+        crossorigin="anonymous"></script>
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"
+        integrity="sha384-0qOGh+Z9WBycFh/LYqPXMHBfU1h/ljL6fsYTBlxZXyvfqh6qPSiAnHjX/0BjC1e"
+        crossorigin="anonymous"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+    <nav class="container-fluid">
+        <ul>
+            <li><strong><a hx-get="/" hx-target="#main-content" hx-push-url="true" style="text-decoration: none;">Apoapsis</a></strong></li>
+        </ul>
+        <ul>
+            <li><a hx-get="/" hx-target="#main-content" hx-push-url="true">Feed</a></li>
+            <li><a hx-get="/categories" hx-target="#main-content" hx-push-url="true">Categories</a></li>
+            <li><a hx-get="/sources" hx-target="#main-content" hx-push-url="true">Sources</a></li>
+        </ul>
+    </nav>
+
+    <main class="container" id="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Live SSE connection for new articles -->
+    <div hx-ext="sse" sse-connect="/api/events" sse-swap="new_article" hx-target="#main-content #feed" hx-swap="afterbegin"></div>
+
+    <!-- Theme toggle (light/dark) -->
+    <script>
+        document.addEventListener('alpine:init', () => {
+            Alpine.store('theme', {
+                current: localStorage.getItem('apoapsis-theme') || 'light',
+                toggle() {
+                    this.current = this.current === 'light' ? 'dark' : 'light';
+                    document.documentElement.setAttribute('data-theme', this.current);
+                    localStorage.setItem('apoapsis-theme', this.current);
+                },
+                init() {
+                    document.documentElement.setAttribute('data-theme', this.current);
+                }
+            });
+        });
+        // Initialize theme immediately
+        (function() {
+            const t = localStorage.getItem('apoapsis-theme') || 'light';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+</body>
+</html>

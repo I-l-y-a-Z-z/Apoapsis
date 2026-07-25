@@ -1,0 +1,17 @@
+<tr id="source-row-{{ source.id }}" {% if not source.enabled %}style="opacity: 0.5;"{% endif %}>
+    <td>{{ source.name }}</td>
+    <td>{{ source.domain }}</td>
+    <td><kbd>{{ source.source_type }}</kbd></td>
+    <td>
+        {% if source.enabled %}
+            <span style="color:var(--pico-color-green-500)">Enabled</span>
+        {% else %}
+            <span style="color:var(--pico-color-red-500)">Disabled</span>
+        {% endif %}
+    </td>
+    <td>
+        <button class="outline" hx-post="/api/sources/{{ source.id }}/toggle" hx-target="#source-row-{{ source.id }}" hx-swap="outerHTML" style="margin:0; padding: 0.25rem 0.5rem">
+            {% if source.enabled %}Disable{% else %}Enable{% endif %}
+        </button>
+    </td>
+</tr>

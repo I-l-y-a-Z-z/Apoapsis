@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+    <nav aria-label="breadcrumb">
+        <ul>
+            <li><a href="/" hx-get="/" hx-target="#main-content" hx-push-url="true">Feed</a></li>
+            <li>Article</li>
+        </ul>
+    </nav>
+    <article>
+        <header>
+            <span class="badge">{{ article.source }}</span>
+            <span class="llm-badge category-{{ article.llm_category or 'none' }}">{{ article.llm_category or 'none' }}</span>
+            <h2><a href="{{ article.url }}" target="_blank" rel="noopener">{{ article.title }}</a></h2>
+        </header>
+
+        <div style="display:flex; gap:1rem; margin-bottom: 2rem;">
+            <button class="outline" hx-post="/api/articles/{{ article.id }}/read" hx-target="this" hx-swap="outerHTML">
+                {% if article.read %}✓ Read{% else %}○ Unread{% endif %}
+            </button>
+            <button class="outline" hx-post="/api/articles/{{ article.id }}/bookmark" hx-target="this" hx-swap="outerHTML">
+                {% if article.bookmarked %}★ Bookmarked{% else %}☆ Bookmark{% endif %}
+            </button>
+        </div>
+
+        <div id="full-content" style="margin-bottom: 2rem;">
+            {% if article.content %}
+                <div class="content-body" style="white-space: pre-wrap; font-family: monospace;">{{ article.content }}</div>
+            {% else %}
+                <button class="primary" hx-get="/api/articles/{{ article.id }}/content" hx-target="#full-content">
+                    🔍 Fetch full article content
+                </button>
+            {% endif %}
+        </div>
+    </article>
+{% endblock %}

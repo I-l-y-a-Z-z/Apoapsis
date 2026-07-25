@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+    <hgroup>
+        <h1>User Categories</h1>
+        <p>Manage categories you can assign to articles.</p>
+    </hgroup>
+
+    <div class="grid">
+        {% for cat in categories %}
+            <article class="category-card" style="border-top: 4px solid {{ cat.color }}">
+                <h3>{{ cat.icon }} {{ cat.name }}</h3>
+                <!-- Add edit/delete functionality if needed, for MVP we just list them -->
+            </article>
+        {% endfor %}
+    </div>
+{% endblock %}

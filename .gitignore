@@ -31,3 +31,7 @@ Thumbs.db
 # Project-specific
 tmp/
 data/
+
+# Databases
+*.db
+*.sqlite
