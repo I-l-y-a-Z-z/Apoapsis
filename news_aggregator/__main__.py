@@ -46,6 +46,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Run in continuous watch mode (poll sources on an interval).",
     )
     parser.add_argument(
+        "--smoke-test",
+        action="store_true",
+        help="Run a quick smoke test on Hacker News limiting to 3 articles.",
+    )
+    parser.add_argument(
         "--interval",
         type=int,
         default=300,
@@ -115,6 +120,33 @@ def main() -> None:
 
     if args.stats:
         _show_stats(args.state_file)
+        return
+
+    if args.smoke_test:
+        from news_aggregator.config import SourceConfig, SourceType
+        from news_aggregator.pipeline import WatchPipeline
+        # Mock minimal source list
+        test_source = SourceConfig(
+            name="Hacker News (Test)",
+            source_type=SourceType.VOTING,
+            extractor_cls="hn_firebase.HackerNewsExtractor",
+            domain="hacker-news.firebaseio.com",
+            limit=3,
+        )
+        # Create pipeline with just this one source
+        from news_aggregator.config import _resolve_extractor
+        klass = _resolve_extractor(test_source.extractor_cls)
+        instance = klass(limit=3, timeout=10)
+        
+        print("Running quick smoke test with live classification...")
+        import os, tempfile
+        tmpfile = os.path.join(tempfile.gettempdir(), "test_seen_smoke.json")
+        if os.path.exists(tmpfile):
+            os.remove(tmpfile)
+        pipeline = WatchPipeline(sources=[instance], state_file=tmpfile, interval=10)
+        articles = pipeline.run_once()
+        from news_aggregator.aggregator import print_articles
+        print_articles(articles)
         return
 
     if args.watch:

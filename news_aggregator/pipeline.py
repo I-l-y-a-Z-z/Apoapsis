@@ -17,6 +17,7 @@ from typing import NoReturn
 from .aggregator import NewsAggregator, print_articles
 from .extractors import Article
 from .state import SeenState
+from .classifier import ArticleClassifier
 
 
 class WatchPipeline:
@@ -38,6 +39,7 @@ class WatchPipeline:
         self.sources = sources
         self.interval = interval
         self.state = SeenState(state_file)
+        self.classifier = ArticleClassifier()
         self._running = True
         self.log = logging.getLogger(self.__class__.__name__)
 
@@ -69,6 +71,9 @@ class WatchPipeline:
         new_articles = [a for a in all_articles if self.state.is_new(a)]
 
         if new_articles:
+            # 🚀 NEW: Classify articles before saving them
+            new_articles = self.classifier.process_batch(new_articles)
+            
             self.state.add_batch(new_articles)
             self.log.info(
                 "→ %d new article(s) (now tracking %d total)",

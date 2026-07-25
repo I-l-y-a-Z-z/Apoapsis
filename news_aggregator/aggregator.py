@@ -207,7 +207,7 @@ def print_articles(articles: list[Article]) -> None:
     """Render aggregated articles as a clean, aligned terminal table."""
 
     if not articles:
-        print("\n  No articles retrieved.\n")
+        print("\\n  No articles retrieved.\\n")
         return
 
     TITLE_MAX = 72
@@ -215,9 +215,10 @@ def print_articles(articles: list[Article]) -> None:
     title_w = min(max(len(a.title) for a in articles), TITLE_MAX)
     source_w = max(len(a.source) for a in articles)
     num_sources = len({a.source for a in articles})
+    cat_w = 12
 
-    bar = f"{'─' * 4}  {'─' * title_w}  {'─' * source_w}  {'─' * 7}"
-    header = f"{'#':>4}  {'Title':<{title_w}}  {'Source':<{source_w}}  {'Score':>7}"
+    bar = f"{'─' * 4}  {'─' * cat_w}  {'─' * title_w}  {'─' * source_w}  {'─' * 7}"
+    header = f"{'#':>4}  {'Category':<{cat_w}}  {'Title':<{title_w}}  {'Source':<{source_w}}  {'Score':>7}"
 
     print()
     print("  ╔══ Tech News Feed ══╗")
@@ -230,13 +231,19 @@ def print_articles(articles: list[Article]) -> None:
         if len(title) > title_w:
             title = title[: title_w - 1] + "…"
 
+        cat = article.category.upper() if getattr(article, "category", None) else "—"
+        if cat == "BREAKING":
+            cat = f"🚨 {cat}"
+        elif cat == "POST":
+            cat = f"📌 {cat}"
+            
         print(
-            f"{idx:>4}  {title:<{title_w}}  {article.source:<{source_w}}  "
+            f"{idx:>4}  {cat:<{cat_w}}  {title:<{title_w}}  {article.source:<{source_w}}  "
             f"{_format_score(article)}"
         )
 
     print(bar)
     print(
-        f"\n  {len(articles)} articles aggregated from "
-        f"{num_sources} source(s).\n"
+        f"\\n  {len(articles)} articles aggregated from "
+        f"{num_sources} source(s).\\n"
     )
