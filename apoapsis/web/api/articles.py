@@ -1,9 +1,12 @@
+import re
 """Articles endpoints and HTML rendering."""
 
 import os
 from typing import Optional
 from fastapi import APIRouter, Depends, Request, Form
-from fastapi.responses import HTMLResponse
+import requests
+from fastapi.responses import HTMLResponse, Response
+
 from fastapi.templating import Jinja2Templates
 
 from apoapsis.database.connection import Database
@@ -34,28 +37,36 @@ async def index(
     bookmarked: bool = False,
     llm_cat: Optional[str] = None,
     user_cat: Optional[int] = None,
-    offset: int = 0
+    search: Optional[str] = None,
+    limit: int = 50
 ):
     with db.session() as conn:
         repo = ArticleRepository(conn)
         articles = repo.get_feed(
-            limit=50,
-            offset=offset,
+            limit=limit,
+            offset=0,
             unread_only=unread,
             bookmarked_only=bookmarked,
             llm_category=llm_cat,
-            user_category_id=user_cat
+            user_category_id=user_cat,
+            search=search
         )
 
         user_cat_repo = UserCategoryRepository(conn)
         user_categories = user_cat_repo.get_all()
 
-    # Note: HTMX pagination can request the same endpoint with an offset and swap 'beforeend'
-    if request.headers.get("HX-Request") and offset > 0:
+    # Note: For simple re-renders if the form is submitted via HTMX
+    if request.headers.get("HX-Request"):
         return templates.TemplateResponse(request, name=
             "components/article_feed.html",
             context={"request": request, "articles": articles, "user_categories": user_categories}
         )
+
+    import time
+    worker = request.app.state.worker
+    now = time.time()
+    remaining = int(worker.next_run_timestamp - now) if worker else 300
+    if remaining < 0: remaining = 300
 
     return templates.TemplateResponse(request, name=
         "index.html",
@@ -64,7 +75,11 @@ async def index(
             "articles": articles,
             "user_categories": user_categories,
             "current_unread": unread,
-            "current_bookmarked": bookmarked
+            "current_bookmarked": bookmarked,
+            "current_llm_cat": llm_cat,
+            "current_limit": limit,
+            "current_search": search,
+            "next_update_seconds": remaining
         }
     )
 
@@ -133,14 +148,92 @@ async def set_category(request: Request, article_id: int, user_category: Optiona
 
 @router.get("/api/articles/{article_id}/content", response_class=HTMLResponse)
 async def fetch_content(request: Request, article_id: int, db: Database = Depends(get_db)):
-    # Called on demand when the user clicks Investigate
+    repo = ArticleRepository(db.get_connection())
+    article = repo.find_by_id(article_id)
+    
     svc = ContentService(db)
     result = svc.fetch_content(article_id)
 
-    # Return partial HTML the client expects
     if result["status"] == "ok":
-        html = f"<div class='content-body'>{result['content']}</div>"
+        import html
+        content = html.escape(result['content'])
+        html_out = f'''
+        <div style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+            <p style="color: #a1a1aa; font-size: 0.85rem; margin-bottom: 2rem; border-bottom: 1px dashed #27272a; padding-bottom: 1rem;">
+                Target: {article['url']}<br>
+                Source: {article['source']}
+            </p>
+            <div style="white-space: pre-wrap; font-size: 0.95rem; line-height: 1.6; color: #f4f4f5;">{content}</div>
+        </div>
+        '''
     else:
-        html = f"<div class='content-error' style='color:red;'>{result.get('error')}</div>"
+        html_out = f"<div class='content-error' style='color:#f87171;'>[SYS] extraction failed: {result.get('error')}</div>"
 
-    return HTMLResponse(content=html)
+    return HTMLResponse(content=html_out)
+
+
+
+@router.get("/api/articles/{article_id}/proxy", response_class=HTMLResponse)
+async def proxy_article(request: Request, article_id: int, db: Database = Depends(get_db)):
+    repo = ArticleRepository(db.get_connection())
+    article = repo.find_by_id(article_id)
+    if not article or not article["url"]:
+        return HTMLResponse("Article URL not found", status_code=404)
+        
+    url = article["url"]
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Accept-Encoding": "gzip, deflate, br",
+        "Upgrade-Insecure-Requests": "1",
+        "Sec-Fetch-Dest": "document",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Site": "none",
+        "Sec-Fetch-User": "?1",
+        "Cache-Control": "max-age=0"
+    }
+    
+    try:
+        resp = requests.get(url, headers=headers, timeout=15)
+        
+        # If we get a 403 Forbidden or 401, Medium's WAF caught us. Fallback to Trafilatura!
+        if resp.status_code in (401, 403, 429):
+            svc = ContentService(db)
+            result = svc.fetch_content(article_id)
+            if result["status"] == "ok":
+                content = result['content']
+                html = f"""<div style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; padding:2rem; background: #09090b; color: #f4f4f5; min-height: 100vh;">
+                    <p style="color: #f59e0b; font-size: 0.85rem; margin-bottom: 2rem; border-bottom: 1px dashed #27272a; padding-bottom: 1rem;">
+                        [SYS] Proxy blocked by site (HTTP {resp.status_code}). Falling back to text extraction.<br>
+                        Target: {url}
+                    </p>
+                    <div style="white-space: pre-wrap; font-size: 0.95rem; line-height: 1.6; color: #f4f4f5;">{content}</div>
+                </div>"""
+                return HTMLResponse(content=html, status_code=200)
+
+        # Fix encoding
+        resp.encoding = resp.apparent_encoding or "utf-8"
+        content = resp.text
+
+        # Some sites (like Medium) crash inside our proxy due to client-side JS routing issues.
+        # So we strip scripts just for them, while letting SPA sites like Product Hunt keep them.
+        import urllib.parse
+        parsed = urllib.parse.urlparse(url)
+        domain = parsed.netloc.lower()
+        
+        strip_scripts_for = ["medium.com", "towardsdatascience.com", "uxdesign.cc", "levelup.gitconnected.com", "betterprogramming.pub", "coinbase.com"]
+        
+        if any(d in domain for d in strip_scripts_for):
+            content = re.sub(r'<script[^>]*>.*?</script>', '', content, flags=re.DOTALL | re.IGNORECASE)
+        
+        # Inject <base href="..."> so that relative CSS, JS, and images load correctly
+        base_tag = f'<base href="{url}">'
+        if "<head>" in content.lower():
+            content = re.sub(r'(<head[^>]*>)', r'\1\n    ' + base_tag, content, count=1, flags=re.IGNORECASE)
+        else:
+            content = f"<head>{base_tag}</head>\n" + content
+            
+        return HTMLResponse(content=content, status_code=resp.status_code)
+    except Exception as e:
+        return HTMLResponse(f"Failed to load: {str(e)}", status_code=500)

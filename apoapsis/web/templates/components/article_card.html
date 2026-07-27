@@ -2,60 +2,55 @@
     <header class="article-meta">
         <span class="badge source-badge">{{ article.source }}</span>
         {% if article.source_type == 'voting' %}
-            <span class="score">{{ article.score }} pts</span>
+            <span class="score">> {{ article.score }} PTS</span>
         {% endif %}
-        <span class="llm-badge category-{{ article.llm_category or 'none' }}">
-            {{ article.llm_category or 'unclassified' }}
+        <span class="time">sys.timestamp("{{ article.first_seen_at|timeago }}")</span>
+        <span style="flex-grow: 1;"></span>
+        {% if article.llm_category %}
+        <span class="llm-badge category-{{ article.llm_category }}">
+            [{{ article.llm_category }}]
         </span>
-        <span class="time">{{ article.first_seen_at|timeago }}</span>
+        {% else %}
+        <span class="llm-badge category-classifying">
+            [Classifying...]
+        </span>
+        {% endif %}
     </header>
-    <h3>
-        <a href="/articles/{{ article.id }}" hx-get="/articles/{{ article.id }}" hx-target="#main-content" hx-push-url="true">
-            {{ article.title }}
-        </a>
+    <h3 style="margin: 0.5rem 0 1rem 0; font-size: 1.15rem; line-height: 1.4;">
+        <!-- Replaced link with external launch arrow if we want, but for now just title text -->
+        <span style="color: var(--terminal-fg); margin-right: 0.5rem;">></span>
+        <span style="color: var(--terminal-fg);">{{ article.title }}</span>
     </h3>
-    <footer class="article-actions flex" style="display: flex; gap: 0.5rem; align-items: center;">
+    <footer class="article-actions flex" style="display: flex; gap: 0.5rem; align-items: center; border-top: 1px dashed var(--terminal-border); padding-top: 0.75rem;">
         <!-- Read toggle -->
-        <button class="outline" hx-post="/api/articles/{{ article.id }}/read" hx-target="#article-{{ article.id }}" hx-swap="outerHTML"
+        <button class="outline" style="border:none; padding: 0.25rem; font-size: 0.8rem;" hx-post="/api/articles/{{ article.id }}/read" hx-target="#article-{{ article.id }}" hx-swap="outerHTML"
                 title="Toggle read">
-            {% if article.read %}✓ Read{% else %}○ Unread{% endif %}
+            {% if article.read %}[x] Read{% else %}[ ] Read{% endif %}
         </button>
 
         <!-- Bookmark toggle -->
-        <button class="outline" hx-post="/api/articles/{{ article.id }}/bookmark" hx-target="#article-{{ article.id }}" hx-swap="outerHTML"
+        <button class="outline" style="border:none; padding: 0.25rem; font-size: 0.8rem;" hx-post="/api/articles/{{ article.id }}/bookmark" hx-target="#article-{{ article.id }}" hx-swap="outerHTML"
                 title="Bookmark">
-            {% if article.bookmarked %}★ Bookmarked{% else %}☆ Bookmark{% endif %}
+            {% if article.bookmarked %}[*] Bookmarked{% else %}[ ] Bookmark{% endif %}
         </button>
 
-        <!-- User Category -->
-        <select name="user_category"
-                hx-patch="/api/articles/{{ article.id }}/category"
-                hx-trigger="change"
-                hx-target="#article-{{ article.id }}"
-                hx-swap="outerHTML"
-                style="width: auto; max-width: 160px;"
-                aria-label="Assign category">
-            <option value="">-- Categorize --</option>
-            {% for cat in user_categories %}
-            <option value="{{ cat.id }}" {% if article.user_category_id == cat.id %}selected{% endif %}>
-                {{ cat.icon }} {{ cat.name }}
-            </option>
-            {% endfor %}
-        </select>
+        <!-- External Link -->
+        <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer" style="color: var(--terminal-dim); text-decoration: none; font-size: 0.8rem; margin-left: 0.5rem;">[↗] Source</a>
 
-        <!-- Investigate (content) fetch -->
+        <span style="flex-grow: 1;"></span>
+
+        <!-- Investigate (content) load iframe proxy to the side pane -->
         <button class="outline secondary"
-                hx-get="/api/articles/{{ article.id }}/content"
-                hx-target="#article-{{ article.id }} .content-preview"
-                hx-trigger="click"
-                onclick="this.style.display='none'"
-                title="Fetch full article">
-            🔍 Investigate
+                style="border: 1px solid var(--terminal-subtle); padding: 0.2rem 0.5rem; border-radius: 0;"
+                @click="
+                    const pane = document.querySelector('#reader-content');
+                    pane.style.padding = '0';
+                    pane.style.display = 'flex';
+                    pane.innerHTML = `<iframe src='/api/articles/{{ article.id }}/proxy' style='width: 100%; height: 100%; flex-grow: 1; border: none; background: white;'></iframe>`;
+                    document.getElementById('reader-title').textContent = 'Live View: {{ article.source }}';
+                    readerOpen = true;
+                ">
+            $ read --local
         </button>
     </footer>
-    <div class="content-preview">
-        {% if article.content %}
-        <div class="content-body">{{ article.content[:500] }}{% if article.content|length > 500 %}...{% endif %}</div>
-        {% endif %}
-    </div>
 </article>

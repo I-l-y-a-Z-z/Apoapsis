@@ -1,7 +1,9 @@
+<div id="feed-container" class="feed-batch">
 {% for article in articles %}
     {% include "components/article_card.html" %}
 {% else %}
-    <article>
-        <p style="text-align: center; color: var(--pico-muted-color);">No articles yet. The pipeline will fetch them shortly!</p>
+    <article style="background: transparent; border: 1px dashed var(--terminal-border); padding: 2rem;">
+        <p style="text-align: center; color: var(--terminal-dim); font-family: ui-monospace, monospace;">[SYS] No articles matched query. Awaiting pipeline updates...</p>
     </article>
 {% endfor %}
+</div>

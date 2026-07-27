@@ -10,7 +10,13 @@ from news_aggregator.extractors import Article
 class ArticleRepository(BaseRepository):
 
     def find_by_id(self, article_id: int) -> Optional[sqlite3.Row]:
-        return self._fetchone("SELECT * FROM articles WHERE id = ?", (article_id,))
+        query = '''
+            SELECT a.*, s.name as source 
+            FROM articles a 
+            LEFT JOIN sources s ON a.source_id = s.id 
+            WHERE a.id = ?
+        '''
+        return self._fetchone(query, (article_id,))
 
     def find_by_url(self, url: str) -> Optional[sqlite3.Row]:
         return self._fetchone("SELECT * FROM articles WHERE url = ?", (url,))
@@ -21,27 +27,56 @@ class ArticleRepository(BaseRepository):
 
     def get_feed(self, limit: int = 50, offset: int = 0, **filters) -> List[sqlite3.Row]:
         """Get articles with optional filters."""
-        query = "SELECT * FROM articles WHERE 1=1"
+        query = """
+            SELECT
+                a.*,
+                s.name as source
+            FROM articles a
+            LEFT JOIN sources s ON a.source_id = s.id
+            WHERE 1=1
+        """
         params: List[Any] = []
 
         if filters.get("unread_only"):
-            query += " AND read = 0"
+            query += " AND a.read = 0"
         if filters.get("bookmarked_only"):
-            query += " AND bookmarked = 1"
+            query += " AND a.bookmarked = 1"
         if filters.get("source_id"):
-            query += " AND source_id = ?"
+            query += " AND a.source_id = ?"
             params.append(filters["source_id"])
-        if filters.get("llm_category"):
-            query += " AND llm_category = ?"
-            params.append(filters["llm_category"])
+        if filters.get("llm_category") and filters["llm_category"] != "all":
+            if filters["llm_category"] == "none":
+                query += " AND a.llm_category IS NULL"
+            else:
+                query += " AND a.llm_category = ?"
+                params.append(filters["llm_category"])
         if filters.get("user_category_id"):
-            query += " AND user_category_id = ?"
+            query += " AND a.user_category_id = ?"
             params.append(filters["user_category_id"])
+        if filters.get("search"):
+            query += " AND (a.title LIKE ? OR a.content LIKE ?)"
+            search_pattern = f"%{filters['search']}%"
+            params.extend([search_pattern, search_pattern])
 
-        query += " ORDER BY first_seen_at DESC LIMIT ? OFFSET ?"
+        query += " ORDER BY a.first_seen_at DESC LIMIT ? OFFSET ?"
+        if limit == 0: limit = -1
         params.extend([limit, offset])
 
         return self._fetchall(query, tuple(params))
+
+    def get_unclassified(self) -> List[sqlite3.Row]:
+        """Fetch articles that have no llm_category yet."""
+        query = """
+            SELECT a.*, s.name as source
+            FROM articles a
+            LEFT JOIN sources s ON a.source_id = s.id
+            WHERE a.llm_category IS NULL
+        """
+        return self._fetchall(query)
+
+    def update_llm_category(self, pk_id: int, category: str) -> None:
+        """Explicitly update the llm category of an existing article."""
+        self._execute("UPDATE articles SET llm_category = ? WHERE id = ?", (category, pk_id))
 
     def bulk_upsert(self, articles_with_source_id: List[Tuple[Article, int]]) -> List[int]:
         """

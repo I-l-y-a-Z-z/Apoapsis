@@ -1,50 +1,159 @@
-/* Custom styles for Apoapsis */
+/* Custom styles for Apoapsis (Terminal Dashboard theme) */
+:root {
+    --pico-font-family: inherit;
+    --terminal-bg: #09090b;
+    --terminal-fg: #f4f4f5;
+    --terminal-border: #27272a;
+    --terminal-subtle: #52525b;
+    --terminal-dim: #a1a1aa;
+    --terminal-panel: #18181b;
+}
+
+body {
+    background-color: var(--terminal-bg);
+    color: var(--terminal-fg);
+}
 
 .article-card {
-    margin-bottom: var(--pico-spacing);
+    margin-bottom: 1rem;
+    background: var(--terminal-panel);
+    border: 1px solid var(--terminal-border);
+    border-radius: 0;
+    box-shadow: none;
+    padding: 1rem;
+}
+
+.article-card header, .article-card footer {
+    background: transparent;
+    border-color: var(--terminal-border);
+    padding: 0.5rem 0;
 }
 
 .article-meta {
     font-size: 0.85rem;
-    color: var(--pico-muted-color);
+    color: var(--terminal-dim);
     margin-bottom: 0.5rem;
     display: flex;
     gap: 0.75rem;
     align-items: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 .badge, .llm-badge {
-    padding: 0.1rem 0.4rem;
-    border-radius: var(--pico-border-radius);
+    padding: 0.1rem 0.5rem;
+    border-radius: 0;
+    border: 1px solid currentColor;
     text-transform: uppercase;
-    font-size: 0.75rem;
-    font-weight: 600;
+    font-size: 0.70rem;
+    font-weight: normal;
+    letter-spacing: 0.05em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 .badge {
-    background-color: var(--pico-primary-background);
-    color: var(--pico-primary-inverse);
+    color: var(--terminal-fg);
+    border-color: var(--terminal-subtle);
 }
 
-.category-breaking { background-color: #ef4444; color: white; }
-.category-post { background-color: #22c55e; color: white; }
-.category-maybe { background-color: #f59e0b; color: white; }
-.category-ignore { background-color: #6b7280; color: white; }
-.category-none { background-color: var(--pico-muted-color); color: white; }
+/* Dark, subdued tones instead of bright colors */
+.category-breaking { background-color: transparent; border-color: #7f1d1d; color: #fca5a5; }
+.category-post { background-color: transparent; border-color: #14532d; color: #86efac; }
+.category-maybe { background-color: transparent; border-color: #78350f; color: #fdba74; }
+.category-ignore { background-color: transparent; border-color: #27272a; color: #a1a1aa; }
+
+
+.category-none { background-color: transparent; border-color: #27272a; color: var(--terminal-dim); }
+
+.category-classifying {
+    background-color: transparent;
+    border-color: #eab308;
+    color: #fef08a;
+    animation: flash_border 1.5s infinite alternate;
+}
+
+@keyframes flash_border {
+    0% { border-color: #eab308; opacity: 1; }
+    100% { border-color: #854d0e; opacity: 0.6; }
+}
+
+
+.category-classifying {
+    background-color: transparent;
+    border-color: #eab308;
+    color: #fef08a;
+    animation: flash_border 1.5s infinite alternate;
+}
+
+@keyframes flash_border {
+    0% { border-color: #eab308; opacity: 1; }
+    100% { border-color: #854d0e; opacity: 0.6; }
+}
+
 
 .content-preview {
-    margin-top: 0.5rem;
-    font-size: 0.9rem;
+    margin-top: 0.75rem;
+    font-size: 0.95rem;
+    color: var(--terminal-dim);
+    border-left: 2px solid var(--terminal-border);
+    padding-left: 0.75rem;
 }
 
 .content-body {
-    background: var(--pico-code-background-color);
-    padding: var(--pico-spacing);
-    border-radius: var(--pico-border-radius);
+    background: var(--terminal-bg);
+    padding: 1rem;
+    border: 1px solid var(--terminal-border);
+    border-radius: 0;
+    margin-top: 1rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 .article-actions select {
     margin-bottom: 0;
     padding: 0.25rem 0.5rem;
     height: auto;
+    border-radius: 0;
+    background: var(--terminal-bg);
+    border: 1px solid var(--terminal-border);
+    color: var(--terminal-fg);
+    font-size: 0.8rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
+
+/* Base override for pico nav */
+nav {
+    border-bottom: 1px solid var(--terminal-border);
+    background: var(--terminal-panel);
+    padding: 0.5rem 1rem !important;
+}
+
+nav a {
+    color: var(--terminal-fg) !important;
+    text-transform: uppercase;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85rem;
+    letter-spacing: 0.05em;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    color: var(--terminal-fg);
+    font-weight: 500;
+}
+
+/* Form elements */
+input[type="checkbox"][role="switch"] {
+    --pico-background-color: var(--terminal-border);
+    --pico-checked-background-color: var(--terminal-subtle);
+}
+
+button.outline, .button.outline, [role="button"].outline {
+    border-radius: 0;
+    border-color: var(--terminal-border);
+    color: var(--terminal-fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85rem;
+}
+button.outline:hover, .button.outline:hover, [role="button"].outline:hover {
+    background: var(--terminal-border);
+    border-color: var(--terminal-subtle);
+}
+

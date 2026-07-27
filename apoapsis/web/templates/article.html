@@ -1,33 +1,35 @@
 {% extends "base.html" %}
 {% block content %}
-    <nav aria-label="breadcrumb">
+    <nav aria-label="breadcrumb" style="border-bottom: 1px dashed var(--terminal-border); padding-bottom: 1rem; margin-bottom: 2rem; background: transparent;">
         <ul>
-            <li><a href="/" hx-get="/" hx-target="#main-content" hx-push-url="true">Feed</a></li>
-            <li>Article</li>
+            <li><a href="/">~/Feed</a></li>
+            <li style="color: var(--terminal-dim);">/ article</li>
         </ul>
     </nav>
-    <article>
-        <header>
+    <article class="article-card" style="padding: 2rem;">
+        <header class="article-meta">
             <span class="badge">{{ article.source }}</span>
-            <span class="llm-badge category-{{ article.llm_category or 'none' }}">{{ article.llm_category or 'none' }}</span>
-            <h2><a href="{{ article.url }}" target="_blank" rel="noopener">{{ article.title }}</a></h2>
+            <span style="flex-grow: 1;"></span>
+            <span class="llm-badge category-{{ article.llm_category or 'none' }}">[{{ article.llm_category or 'none' }}]</span>
         </header>
 
-        <div style="display:flex; gap:1rem; margin-bottom: 2rem;">
-            <button class="outline" hx-post="/api/articles/{{ article.id }}/read" hx-target="this" hx-swap="outerHTML">
-                {% if article.read %}✓ Read{% else %}○ Unread{% endif %}
+        <h2 style="margin: 1rem 0 2rem 0;"><a href="{{ article.url }}" target="_blank" rel="noopener" style="color: var(--terminal-fg); text-decoration: none;">> {{ article.title }}</a></h2>
+
+        <div style="display:flex; gap:1rem; margin-bottom: 2rem; border-top: 1px solid var(--terminal-border); border-bottom: 1px solid var(--terminal-border); padding: 1rem 0;">
+            <button class="outline" style="border:none; padding: 0.25rem; font-size: 0.8rem;" hx-post="/api/articles/{{ article.id }}/read" hx-target="this" hx-swap="outerHTML">
+                {% if article.read %}[x] Mark Unread{% else %}[ ] Mark Read{% endif %}
             </button>
-            <button class="outline" hx-post="/api/articles/{{ article.id }}/bookmark" hx-target="this" hx-swap="outerHTML">
-                {% if article.bookmarked %}★ Bookmarked{% else %}☆ Bookmark{% endif %}
+            <button class="outline" style="border:none; padding: 0.25rem; font-size: 0.8rem;" hx-post="/api/articles/{{ article.id }}/bookmark" hx-target="this" hx-swap="outerHTML">
+                {% if article.bookmarked %}[*] Remove Bookmark{% else %}[ ] Bookmark{% endif %}
             </button>
         </div>
 
         <div id="full-content" style="margin-bottom: 2rem;">
             {% if article.content %}
-                <div class="content-body" style="white-space: pre-wrap; font-family: monospace;">{{ article.content }}</div>
+                <div class="content-body" style="white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; line-height: 1.6;">{{ article.content }}</div>
             {% else %}
-                <button class="primary" hx-get="/api/articles/{{ article.id }}/content" hx-target="#full-content">
-                    🔍 Fetch full article content
+                <button class="outline" style="border: 1px solid var(--terminal-subtle);" hx-get="/api/articles/{{ article.id }}/content" hx-target="#full-content">
+                    $ run extract --content {{ article.url }}
                 </button>
             {% endif %}
         </div>

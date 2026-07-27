@@ -33,3 +33,6 @@ testpaths = ["tests"]
 
 [tool.setuptools.packages.find]
 include = ["news_aggregator*", "apoapsis*"]
+
+[project.scripts]
+apoapsis = "apoapsis.main:main"

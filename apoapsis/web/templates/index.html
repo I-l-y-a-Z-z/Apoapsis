@@ -1,35 +1,46 @@
 {% extends "base.html" %}
 {% block content %}
-    <hgroup>
-        <h1>Tech News Feed</h1>
-        <p>Aggregated from 31+ sources, classified by LLM</p>
-    </hgroup>
+    <!-- Filter Bar (Minimalist) -->
+    <div style="margin-bottom: 2rem; border-bottom: 1px solid var(--terminal-border); padding-bottom: 1rem;">
+        <form hx-get="/" hx-target="#feed" hx-push-url="true" hx-trigger="change" style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: 0;">
 
-    <!-- Filter Bar -->
-    <details>
-        <summary role="button" class="secondary outline">Filters</summary>
-        <form hx-get="/" hx-target="#main-content" hx-push-url="true" hx-trigger="change" class="grid">
-            <label>
-                <input type="checkbox" name="unread" value="true" role="switch" {% if current_unread %}checked{% endif %}>
-                Unread only
-            </label>
-            <label>
-                <input type="checkbox" name="bookmarked" value="true" role="switch" {% if current_bookmarked %}checked{% endif %}>
-                Bookmarked
-            </label>
-            <button type="button" class="outline" onclick="this.closest('form').querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false); this.closest('form').requestSubmit()">Clear filters</button>
+            <!-- Search by title -->
+            <input type="text" name="search" value="{{ current_search or '' }}" placeholder="Filter titles..."
+                    style="background: transparent; border: none; border-bottom: 1px solid var(--terminal-border); color: var(--terminal-fg); padding: 0.2rem 0; min-width: 250px; border-radius: 0; margin: 0; outline: none; font-size: 0.9rem;"
+                    onfocus="this.style.borderBottomColor='var(--terminal-subtle)'"
+                    onblur="this.style.borderBottomColor='var(--terminal-border)'">
+
+            <!-- LLM Category filter -->
+            <select name="llm_cat" style="background: transparent; border: 1px solid var(--terminal-border); color: var(--terminal-fg); padding: 0.2rem 0.5rem; margin: 0; outline: none; border-radius: 0; width: auto; font-size: 0.85rem;">
+                <option value="all" {% if not current_llm_cat or current_llm_cat == 'all' %}selected{% endif %}>All Labels</option>
+                <option value="breaking" {% if current_llm_cat == 'breaking' %}selected{% endif %}>[Breaking]</option>
+                <option value="post" {% if current_llm_cat == 'post' %}selected{% endif %}>[Post]</option>
+                <option value="maybe" {% if current_llm_cat == 'maybe' %}selected{% endif %}>[Maybe]</option>
+                <option value="ignore" {% if current_llm_cat == 'ignore' %}selected{% endif %}>[Ignore]</option>
+            </select>
+
+            <!-- Limit -->
+            <select name="limit" style="background: transparent; border: 1px solid var(--terminal-border); color: var(--terminal-fg); padding: 0.2rem 0.5rem; border-radius: 0; margin: 0; outline: none; width: auto; font-size: 0.85rem;">
+                <option value="20" {% if current_limit == 20 %}selected{% endif %}>View 20</option>
+                <option value="50" {% if current_limit == 50 %}selected{% endif %}>View 50</option>
+                <option value="100" {% if current_limit == 100 %}selected{% endif %}>View 100</option>
+                <option value="0" {% if current_limit == 0 %}selected{% endif %}>View All</option>
+            </select>
+
+            <!-- Buttons -->
+            <button type="button" class="outline" onclick="
+                const form = this.closest('form');
+                form.querySelectorAll('input[type=text]').forEach(i => i.value = '');
+                form.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+                form.requestSubmit();
+            " style="border: none; color: var(--terminal-dim); padding: 0.2rem 0.5rem; font-size: 0.85rem; margin: 0; margin-left: auto;">
+                [reset]
+            </button>
         </form>
-    </details>
+    </div>
 
-    <!-- Feed -->
-    <div id="feed">
+    <!-- Feed Results -->
+    <div id="feed" style="width: 100%;">
         {% include "components/article_feed.html" %}
     </div>
-
-    <!-- Infinite scroll trigger -->
-    {% if articles|length >= 50 %}
-    <div hx-get="/?offset={{ articles|length }}" hx-trigger="revealed" hx-target="#feed" hx-swap="beforeend">
-        <article aria-busy="true" style="text-align: center;">Loading more articles...</article>
-    </div>
-    {% endif %}
 {% endblock %}

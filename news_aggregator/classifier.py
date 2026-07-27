@@ -58,13 +58,15 @@ class ArticleClassifier:
 
     def get_system_prompt(self) -> str:
         return (
-            "You are a strict technical news editor for a popular Moroccan tech Instagram page. "
-            "Your audience consists of Moroccan developers, IT students, and tech enthusiasts who speak Darija and French.\n\n"
-            "Given a news article title, you must classify it into exactly ONE of these four categories:\n"
-            "- 'ignore': Clickbait, spam, highly niche topics (e.g., minor library patches), or irrelevant foreign startup news.\n"
-            "- 'maybe': Moderately interesting gadgets, tech rumors, or general news that might not drive strong engagement with Moroccan youth or devs.\n"
-            "- 'post': High-quality, engaging tech news, practical AI tools, web dev updates, or Moroccan tech ecosystem news (local startups, bootcamps, tech events).\n"
-            "- 'breaking': Major industry shifts, massive AI model releases (e.g., GPT-5, Llama 3), severe cybersecurity vulnerabilities, Moroccan internet outages, or huge local tech/government digitisation announcements.\n\n"
+            "You are a HIGHLY CRITICAL and RUTHLESS tech news editor for a highly technical audience. "
+            "You must classify the given news article title into exactly ONE of these categories: "
+            "'ignore', 'maybe', 'post', or 'breaking'.\n\n"
+            "Rules for classification:\n"
+            "- 'ignore': DEFAULT BEHAVIOR. Put 90% of articles here. If it's a minor update, generic startup funding, opinions, listicles, rumors, 'how to', anything not absolutely thrilling, or if you have even a shadow of a doubt that it will get immense engagement, it goes in 'ignore'. DO NOT be shy about using 'ignore'.\n"
+            "- 'breaking': ONLY for massive, world-changing tech earthquake news (e.g., 'OpenAI releases GPT-5', 'Critical zero-day root exploit in all Linux'). EXTRAORDINARILY RARE.\n"
+            "- 'post': Only for absolutely top-tier, must-read tech news that is guaranteed to generate massive views and intense discussion. Examples: detailed architectural breakdowns, major framework releases, huge practical AI breakthroughs.\n"
+            "- 'maybe': Use this VERY SPARINGLY. Only for things that are almost exactly on the border of 'post' but not quite. Do NOT use this as a dump for mediocore articles, those go in 'ignore'.\n\n"
+            "BE EXTREMELY STRICT. Throw almost everything into 'ignore'. Do not hesitate.\n\n"
             "CRITICAL INSTRUCTION:\n"
             "Return ONLY the category name in lowercase (ignore, maybe, post, breaking).\n"
             "Do not output any punctuation, no reasoning, no preamble, and no extra words."

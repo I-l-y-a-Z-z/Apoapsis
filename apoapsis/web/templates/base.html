@@ -1,65 +1,165 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Apoapsis — Tech News Feed</title>
+    <title>Apoapsis — High Signal</title>
     <!-- PicoCSS -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
     <!-- HTMX -->
-    <script src="https://unpkg.com/htmx.org@2.0.4"
-        integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp"
-        crossorigin="anonymous"></script>
-    <!-- HTMX SSE extension -->
-    <script src="https://unpkg.com/htmx-ext-sse@2.0.0/sse.js"
-        integrity="sha384-+3BwNw67Jt9iTbIcAoWUzCiz4Kjf+c36dGdHMrKYZYQPTm2DHeJZqn3QhRb/qTp"
-        crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/htmx.org@2.0.4" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/htmx-ext-sse@2.0.0/sse.js" crossorigin="anonymous"></script>
     <!-- Alpine.js -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"
-        integrity="sha384-0qOGh+Z9WBycFh/LYqPXMHBfU1h/ljL6fsYTBlxZXyvfqh6qPSiAnHjX/0BjC1e"
-        crossorigin="anonymous"></script>
-    <!-- Custom CSS -->
-    <link rel="stylesheet" href="/static/css/app.css">
-</head>
-<body>
-    <nav class="container-fluid">
-        <ul>
-            <li><strong><a hx-get="/" hx-target="#main-content" hx-push-url="true" style="text-decoration: none;">Apoapsis</a></strong></li>
-        </ul>
-        <ul>
-            <li><a hx-get="/" hx-target="#main-content" hx-push-url="true">Feed</a></li>
-            <li><a hx-get="/categories" hx-target="#main-content" hx-push-url="true">Categories</a></li>
-            <li><a hx-get="/sources" hx-target="#main-content" hx-push-url="true">Sources</a></li>
-        </ul>
-    </nav>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js" crossorigin="anonymous"></script>
 
-    <main class="container" id="main-content">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <style>
+        body {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            margin: 0; padding: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            background: #09090b;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            letter-spacing: -0.025em;
+        }
+
+        /* Split Pane Layout */
+        #sidebar {
+            width: 250px;
+            background: #18181b;
+            border-right: 1px solid #27272a;
+            padding: 1.5rem 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            flex-shrink: 0;
+            overflow-y: auto;
+        }
+
+        #main-stream {
+            flex-grow: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        /* The Slide-Out Reader Overlay */
+        #reader-pane {
+            position: fixed;
+            top: 0;
+            right: -800px;
+            width: 800px;
+            max-width: 100vw;
+            height: 100vh;
+            background: #09090b;
+            border-left: 1px solid #27272a;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.5);
+            transition: right 0.2s ease-out;
+            overflow-y: auto;
+            z-index: 100;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #reader-pane.open {
+            right: 0;
+        }
+
+        .pulse-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: #22c55e;
+            border-radius: 50%;
+            margin-right: 8px;
+            box-shadow: 0 0 8px #22c55e;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.4; }
+            100% { opacity: 1; }
+        }
+
+        .sidebar-link {
+            display: block;
+            color: #a1a1aa;
+            text-decoration: none;
+            padding: 0.5rem 0;
+            font-size: 0.85rem;
+            transition: color 0.1s;
+        }
+        .sidebar-link:hover {
+            color: #f4f4f5;
+        }
+        .sidebar-header {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: #52525b;
+            margin-bottom: 0.5rem;
+            font-weight: bold;
+        }
+
+        /* Clean Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+    </style>
+</head>
+<body x-data="{ readerOpen: false }" @keydown.window.escape="readerOpen = false" @htmx:after-swap.window="if ($event.detail.target.id === 'reader-content') { readerOpen = true }">
+
+    <!-- Left Sidebar (Context & Control) -->
+    <aside id="sidebar">
+        <div>
+            <h1 style="font-size: 1.2rem; margin: 0; color: #f4f4f5;">APOAPSIS</h1>
+            <div style="font-size: 0.75rem; margin-top: 0.5rem; color: #a1a1aa; display: flex; align-items: center;"
+                 x-data="{ nextUpdate: {{ next_update_seconds|default(300) }} }"
+                 x-init="setInterval(() => { if (nextUpdate > 0) nextUpdate-- }, 1000)"
+                 @htmx:sse-message.window="if($event.detail.type === 'cycle_complete') { nextUpdate = JSON.parse($event.detail.data).remaining_seconds; window.location.reload(); }">
+                <span class="pulse-indicator"></span> Pipeline: Active (Update in <span x-text="Math.floor(nextUpdate/60) + ':' + String(nextUpdate%60).padStart(2,'0')"></span>)
+            </div>
+        </div>
+
+        <nav>
+            <div class="sidebar-header">Global Feed</div>
+            <a href="/" class="sidebar-link">~/ All Articles</a>
+            <a href="/?llm_cat=post" class="sidebar-link">~/ Category: POST <span style="color: #22c55e;">●</span></a>
+            <a href="/?llm_cat=breaking" class="sidebar-link">~/ Category: BREAKING <span style="color: #ef4444;">●</span></a>
+        </nav>
+
+        <nav>
+            <div class="sidebar-header">Management</div>
+            <a href="/categories" class="sidebar-link">~/ Custom Labels</a>
+            <a href="/sources" class="sidebar-link">~/ Content Sources</a>
+        </nav>
+    </aside>
+
+    <!-- Main Feed (The Stream) -->
+    <main id="main-stream">
         {% block content %}{% endblock %}
     </main>
 
-    <!-- Live SSE connection for new articles -->
-    <div hx-ext="sse" sse-connect="/api/events" sse-swap="new_article" hx-target="#main-content #feed" hx-swap="afterbegin"></div>
+    <!-- Right Overlay / Slide-out (The Reader) -->
+    <div id="reader-pane" :class="readerOpen ? 'open' : ''">
+        <!-- Sticky header -->
+        <div style="padding: 1rem 2rem; border-bottom: 1px solid #27272a; background: #09090b; display: flex; justify-content: space-between; position: sticky; top: 0; z-index: 10;">
+            <span style="color: #a1a1aa; font-size: 0.8rem;" id="reader-title">Article View</span>
+            <button @click="readerOpen = false" class="outline" style="padding: 0.2rem 0.5rem; border: none; font-size: 0.8rem;">[ESC] Close</button>
+        </div>
+        <!-- Injected content goes here -->
+        <div id="reader-content" style="padding: 2rem; flex-grow: 1;"></div>
+    </div>
 
-    <!-- Theme toggle (light/dark) -->
-    <script>
-        document.addEventListener('alpine:init', () => {
-            Alpine.store('theme', {
-                current: localStorage.getItem('apoapsis-theme') || 'light',
-                toggle() {
-                    this.current = this.current === 'light' ? 'dark' : 'light';
-                    document.documentElement.setAttribute('data-theme', this.current);
-                    localStorage.setItem('apoapsis-theme', this.current);
-                },
-                init() {
-                    document.documentElement.setAttribute('data-theme', this.current);
-                }
-            });
-        });
-        // Initialize theme immediately
-        (function() {
-            const t = localStorage.getItem('apoapsis-theme') || 'light';
-            document.documentElement.setAttribute('data-theme', t);
-        })();
-    </script>
+    <!-- Live SSE connection for new articles pushes to #feed independently -->
+    <div hx-ext="sse" sse-connect="/api/events">
+        <div sse-swap="new_article" hx-target="#feed-container" hx-swap="afterbegin"></div>
+        <div sse-swap="update_article" hx-swap="none"></div>
+        <div sse-swap="cycle_complete" hx-swap="none"></div>
+    </div>
 </body>
 </html>

@@ -18,6 +18,7 @@ class AsyncPipeline:
         self.interval = interval
         self._stop_event = threading.Event()
         self._thread = None
+        self.next_run_timestamp = 0.0
 
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
@@ -43,6 +44,9 @@ class AsyncPipeline:
         self._run_cycle_safe()
 
         while not self._stop_event.is_set():
+            # Update expected next timestamp for frontend UI
+            self.next_run_timestamp = time.time() + self.interval
+
             # Wait for interval, break early if stopped
             if self._stop_event.wait(self.interval):
                 break

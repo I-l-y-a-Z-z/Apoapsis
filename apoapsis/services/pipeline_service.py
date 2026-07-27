@@ -56,6 +56,7 @@ class PipelineService:
                 logger.warning("No active sources found. Cycle complete.")
                 with self.db.transaction() as conn:
                     PipelineRunRepository(conn).complete_run(run_id, 0, 0, 0, 0)
+                self.bus.publish({"event": "cycle_complete", "data": {}})
                 return
 
             # 2. Fetch all via aggregator
@@ -77,35 +78,83 @@ class PipelineService:
                 logger.info(f"0 new articles out of {len(all_articles)} fetched.")
                 with self.db.transaction() as conn:
                     PipelineRunRepository(conn).complete_run(run_id, len(all_articles), 0, 0, int((time.monotonic() - start_time)*1000))
+                self.bus.publish({"event": "cycle_complete", "data": {}})
                 return
 
-            logger.info(f"Found {len(new_articles)} new articles, classifying...")
+            logger.info(f"Found {len(new_articles)} new articles, saving instantly...")
 
-            # 4. Classify new articles
-            classified_articles = self.classifier.process_batch(new_articles)
-
-            # 5. Save to database
+            # 3.5. Save to database immediately (unclassified) so users see them instantly
             with self.db.transaction() as conn:
                 article_repo = ArticleRepository(conn)
-                # Map back to tuples (Article, source_id)
-                articles_with_id = [
-                    (a, source_id_map.get(a.source, 0)) for a in classified_articles
+                initial_articles_with_id = [
+                    (a, source_id_map.get(a.source, 0)) for a in new_articles
                     if a.source in source_id_map
                 ]
-                inserted_ids = article_repo.bulk_upsert(articles_with_id)
+                inserted_ids = article_repo.bulk_upsert(initial_articles_with_id)
 
-            # 6. Publish via EventBus
-            # To fetch back full data for SSE (including categoriy colors, etc), we might want to query it.
-            # But dict dump of Article is fast. Let's just push what we have.
-            for article, pk_id in zip([t[0] for t in articles_with_id], inserted_ids):
+            # Broadcast new unclassified articles to the UI immediately
+            for pk_id in inserted_ids:
+                with self.db.session() as read_conn:
+                    full_article = dict(ArticleRepository(read_conn).find_by_id(pk_id))
                 self.bus.publish({
                     "event": "new_article",
-                    "data": {
-                        "id": pk_id,
-                        **article.to_dict(),
-                        "category": article.category,
-                        "source_type": article.source_type
-                    }
+                    "data": full_article
+                })
+
+            logger.info("Gathering articles for classification...")
+
+            # Extract the actual PKs so we know what to update later
+            articles_to_classify: List[Tuple[Article, int]] = []
+
+            # Re-fetch unclassified items that are stuck in the database (including the ones just inserted!)
+            with self.db.session() as read_conn:
+                unclass_rows = ArticleRepository(read_conn).get_unclassified()
+                for r in unclass_rows:
+                    a = Article(
+                        title=r["title"],
+                        url=r["url"],
+                        normalised_url=r["normalised_url"],
+                        source=r["source"], # note: need source name not ID for the dataclass
+                        score=r["score"],
+                        source_type=r["source_type"]
+                    )
+                    articles_to_classify.append((a, r["id"]))
+
+            if not articles_to_classify:
+                logger.info("Nothing to classify. Cycle complete.")
+                with self.db.transaction() as conn:
+                    PipelineRunRepository(conn).complete_run(run_id, len(all_articles), len(new_articles), 0, int((time.monotonic() - start_time)*1000))
+                self.bus.publish({"event": "cycle_complete", "data": {}})
+                return
+
+            logger.info(f"Classifying {len(articles_to_classify)} unclassified articles...")
+
+            # 4. Classify all pending articles
+            batch_objects = [tup[0] for tup in articles_to_classify]
+            classified_articles = self.classifier.process_batch(batch_objects)
+
+            # Map back the result strings to the PK IDs since bulk_upsert doesn't actually UPDATE properly
+            # if we just threw the dataclasses at it without modifying the UPDATE logic
+            classified_pk_map = []
+            for i, a in enumerate(classified_articles):
+                stuck_a, pk_id = articles_to_classify[i]
+                if a.category:
+                     classified_pk_map.append((pk_id, a.category))
+
+            # 5. Save updated categories to database
+            with self.db.transaction() as conn:
+                article_repo = ArticleRepository(conn)
+
+                for pk_id, cat in classified_pk_map:
+                    article_repo.update_llm_category(pk_id, cat)
+
+            # Broadcast update events to UI so the "Classifying..." badge swaps to the real category
+            for pk_id, _ in classified_pk_map:
+                with self.db.session() as read_conn:
+                    full_article = dict(ArticleRepository(read_conn).find_by_id(pk_id))
+                self.bus.publish({
+                    "event": "update_article",
+                    "data": full_article
                 })
 
             duration_ms = int((time.monotonic() - start_time) * 1000)
@@ -113,6 +162,9 @@ class PipelineService:
 
             with self.db.transaction() as conn:
                 PipelineRunRepository(conn).complete_run(run_id, len(all_articles), len(new_articles), len(classified_articles), duration_ms)
+
+            # Broadcast final completion so empty or full, UI timer always resets
+            self.bus.publish({"event": "cycle_complete", "data": {}})
 
         except Exception as e:
             logger.error(f"Pipeline cycle failed: {e}")

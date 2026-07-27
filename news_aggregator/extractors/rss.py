@@ -87,7 +87,15 @@ class GenericRSSExtractor(SourceExtractor):
         self.log.info("Fetching latest %d posts from %s …", self.limit, self.source_name)
 
         response = self._get(self.feed_url)
-        root = ET.fromstring(response.content)
+        if not response.content.strip():
+            self.log.warning("Empty response received from %s", self.source_name)
+            return []
+
+        try:
+            root = ET.fromstring(response.content)
+        except ET.ParseError as e:
+            self.log.warning("Failed to parse XML from %s: %s", self.source_name, e)
+            return []
 
         feed_type = self.feed_type or self._detect_type(root)
         self.log.debug("Detected feed type: %s", feed_type.value)
