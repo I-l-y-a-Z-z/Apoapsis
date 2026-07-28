@@ -457,28 +457,19 @@ SOURCE_REGISTRY: list[SourceConfig] = [
 # Lazy class resolver (avoids import-time side effects)
 # ---------------------------------------------------------------------------
 
-def _resolve_extractor(path: str) -> type:
-    """Convert ``"rss.GenericRSSExtractor"`` → the actual class object."""
+def resolve_extractor(path: str) -> type:
+    """Convert ``"rss.GenericRSSExtractor"`` → the actual class object.
+    Can also accept fully qualified strings out of package, but defaults to
+    relative ``.extractors`` package lookup.
+    """
     import importlib
 
     module_name, class_name = path.rsplit(".", 1)
-    module = importlib.import_module(f".extractors.{module_name}", package=__package__)
+    if module_name.startswith("news_aggregator.extractors"):
+        # it is fully qualified from DB
+        module = importlib.import_module(module_name)
+    else:
+        # relative from static SOURCE_REGISTRY config
+        module = importlib.import_module(f".extractors.{module_name}", package=__package__)
+
     return getattr(module, class_name)
-
-
-def build_sources() -> list:
-    """Instantiate all ``SourceConfig`` entries into ``SourceExtractor`` objects.
-
-    Returns a list of extractor instances ready to be passed to
-    ``NewsAggregator``.
-    """
-    from .extractors import SourceExtractor
-
-    instances: list[SourceExtractor] = []
-    for cfg in SOURCE_REGISTRY:
-        klass = _resolve_extractor(cfg.extractor_cls)
-        kwargs = dict(cfg.extractor_kwargs)
-        kwargs.setdefault("limit", cfg.limit)
-        kwargs.setdefault("timeout", cfg.timeout)
-        instances.append(klass(**kwargs))
-    return instances

@@ -40,13 +40,15 @@ def mock_aggregator():
         yield instance
 
 @pytest.fixture
-def mock_build_sources():
-    with patch("apoapsis.services.pipeline_service.build_sources") as MockBuild:
-        # Build sources should return an extractor with the same source_name
+def mock_resolve_extractor():
+    with patch("apoapsis.services.pipeline_service.resolve_extractor") as MockResolve:
         class DummyExtractor:
-            source_name = "Test Source"
-        MockBuild.return_value = [DummyExtractor()]
-        yield MockBuild
+            def __init__(self, **kwargs):
+                self.source_name = kwargs.get("source_name", "Test Source")
+                self.limit = kwargs.get("limit")
+                self.timeout = kwargs.get("timeout")
+        MockResolve.return_value = DummyExtractor
+        yield MockResolve
 
 @pytest.fixture
 def real_db(tmp_path):
@@ -67,7 +69,7 @@ def real_db(tmp_path):
     return db
 
 @pytest.mark.asyncio
-async def test_full_cycle(real_db, mock_classifier, mock_aggregator, mock_build_sources):
+async def test_full_cycle(real_db, mock_classifier, mock_aggregator, mock_resolve_extractor):
     bus = EventBus()
     queue = await bus.subscribe()
 
@@ -80,10 +82,16 @@ async def test_full_cycle(real_db, mock_classifier, mock_aggregator, mock_build_
     while not queue.empty():
         events.append(queue.get_nowait())
 
-    assert len(events) == 2
+    # We expect 2 new_article events, 2 update_article events, and 1 cycle_complete event
+    assert len(events) == 5
     assert events[0]["event"] == "new_article"
     assert events[0]["data"]["title"] == "Title 1"
-    assert events[0]["data"]["category"] == "post"
+    # The new_article event will not have the category yet since it is emitted *before* classification
+    assert events[0]["data"]["llm_category"] is None
+
+    assert events[2]["event"] == "update_article"
+    assert events[2]["data"]["title"] == "Title 1"
+    assert events[2]["data"]["llm_category"] == "post"
 
     # Check DB
     with real_db.session() as conn:

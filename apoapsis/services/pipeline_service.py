@@ -2,10 +2,11 @@
 
 import time
 import logging
-from typing import List
+import json
+from typing import List, Tuple
 
 from news_aggregator.aggregator import NewsAggregator
-from news_aggregator.config import build_sources
+from news_aggregator.config import resolve_extractor
 from news_aggregator.extractors import Article
 from apoapsis.database.connection import Database
 from apoapsis.database.repositories.article import ArticleRepository
@@ -43,14 +44,22 @@ class PipelineService:
             with self.db.session() as conn:
                 source_repo = SourceRepository(conn)
                 enabled_sources_rows = source_repo.get_enabled()
-                enabled_names = {row["name"] for row in enabled_sources_rows}
 
                 # We map the names back to their DB internal IDs for FKs
                 source_id_map = {row["name"]: row["id"] for row in enabled_sources_rows}
 
-            # We build them via the CLI config to ensure extracting logic is the same
-            all_source_extractors = build_sources()
-            active_extractors = [s for s in all_source_extractors if s.source_name in enabled_names]
+            # Build our extractors dynamically from the DB configuration
+            active_extractors = []
+            for row in enabled_sources_rows:
+                ext_path = row["extractor_cls"]
+                try:
+                    klass = resolve_extractor(ext_path)
+                    kwargs = json.loads(row["extractor_kwargs"]) if row["extractor_kwargs"] else {}
+                    kwargs.setdefault("limit", row["fetch_limit"])
+                    kwargs.setdefault("timeout", row["fetch_timeout"])
+                    active_extractors.append(klass(**kwargs))
+                except Exception as e:
+                    logger.error(f"Failed to instantiate extractor {ext_path} for DB id {row['id']}: {e}")
 
             if not active_extractors:
                 logger.warning("No active sources found. Cycle complete.")
