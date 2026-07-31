@@ -5,6 +5,12 @@
             <span class="score">> {{ article.score }} PTS</span>
         {% endif %}
         <span class="time">sys.timestamp("{{ article.first_seen_at|timeago }}")</span>
+        
+        {% if article.estimated_impact %}
+        <span class="badge" style="background: var(--terminal-dim); color: var(--terminal-bg);">
+            Impact: {{ article.estimated_impact }}
+        </span>
+        {% endif %}
         <span style="flex-grow: 1;"></span>
         {% if article.llm_category %}
         <span class="llm-badge category-{{ article.llm_category }}">
@@ -21,6 +27,30 @@
         <span style="color: var(--terminal-fg); margin-right: 0.5rem;">></span>
         <span style="color: var(--terminal-fg);">{{ article.title }}</span>
     </h3>
+    {% if article.core_topic %}
+    <p style="margin: 0.25rem 0 0.5rem 0; font-size: 0.85rem; color: var(--terminal-dim);">
+        Topic: {{ article.core_topic }}
+        {% if article.visual_potential %}
+        | Vis: {{ article.visual_potential }}
+        {% endif %}
+    </p>
+    {% endif %}
+
+    {% if article.content_fetch_error %}
+    <p style="margin: 0.25rem 0 0.5rem 0; font-size: 0.85rem; color: #f87171;">
+        <span title="{{ article.content_fetch_error }}">[!] Content fetch error (sys.warn)</span>
+    </p>
+    {% endif %}
+    {% if article.notes %}
+    <p style="margin: 0.25rem 0 0.5rem 0; font-size: 0.85rem; color: var(--terminal-fg);">
+        [Notes attached]
+    </p>
+    {% endif %}
+    {% if article.user_category_name %}
+    <p style="margin: 0.25rem 0 0.5rem 0; font-size: 0.85rem; color: {{ article.user_category_color }};">
+        {{ article.user_category_icon }} {{ article.user_category_name }}
+    </p>
+    {% endif %}
     <footer class="article-actions flex" style="display: flex; gap: 0.5rem; align-items: center; border-top: 1px dashed var(--terminal-border); padding-top: 0.75rem;">
         <!-- Read toggle -->
         <button class="outline" style="border:none; padding: 0.25rem; font-size: 0.8rem;" hx-post="/api/articles/{{ article.id }}/read" hx-target="#article-{{ article.id }}" hx-swap="outerHTML"

@@ -56,26 +56,32 @@ class ArticleClassifier:
         except (requests.RequestException, ValueError):
             return False
 
+
     def get_system_prompt(self) -> str:
         return (
-            "You are a HIGHLY CRITICAL and RUTHLESS tech news editor for a highly technical audience. "
-            "You must classify the given news article title into exactly ONE of these categories: "
-            "'ignore', 'maybe', 'post', or 'breaking'.\n\n"
-            "Rules for classification:\n"
-            "- 'ignore': DEFAULT BEHAVIOR. Put 90% of articles here. If it's a minor update, generic startup funding, opinions, listicles, rumors, 'how to', anything not absolutely thrilling, or if you have even a shadow of a doubt that it will get immense engagement, it goes in 'ignore'. DO NOT be shy about using 'ignore'.\n"
-            "- 'breaking': ONLY for massive, world-changing tech earthquake news (e.g., 'OpenAI releases GPT-5', 'Critical zero-day root exploit in all Linux'). EXTRAORDINARILY RARE.\n"
-            "- 'post': Only for absolutely top-tier, must-read tech news that is guaranteed to generate massive views and intense discussion. Examples: detailed architectural breakdowns, major framework releases, huge practical AI breakthroughs.\n"
-            "- 'maybe': Use this VERY SPARINGLY. Only for things that are almost exactly on the border of 'post' but not quite. Do NOT use this as a dump for mediocore articles, those go in 'ignore'.\n\n"
-            "BE EXTREMELY STRICT. Throw almost everything into 'ignore'. Do not hesitate.\n\n"
-            "CRITICAL INSTRUCTION:\n"
-            "Return ONLY the category name in lowercase (ignore, maybe, post, breaking).\n"
-            "Do not output any punctuation, no reasoning, no preamble, and no extra words."
+            "You are a strict tech news classifier for a highly technical engineering audience. "
+            "Classify the article title and extract metadata. "
+            "Return ONLY valid JSON — no markdown fences, no explanation.\n\n"
+            "Required JSON fields:\n"
+            "  \"classification\": \"ignore\" | \"maybe\" | \"post\" | \"breaking\"\n"
+            "  \"core_topic\": string — MANDATORY 1-3 word label. NEVER empty. "
+            "If the article is vague or ambiguous, use the nearest broad category from: "
+            "\"Tech Industry\", \"Career\", \"Programming\", \"AI\", \"Hardware\", \"Security\", "
+            "\"Science\", \"Web Dev\", \"Open Source\", \"Business\", \"Networking\".\n"
+            "  \"estimated_impact\": \"high\" | \"medium\" | \"low\"\n"
+            "  \"visual_potential\": \"good\" | \"average\" | \"poor\"\n\n"
+            "Classification rules:\n"
+            "  ignore   — DEFAULT (90%). Not useful for a technical developer audience. "
+            "Includes personal essays, generic career advice, listicles, non-tech content.\n"
+            "  maybe    — Technical and interesting, but not urgent.\n"
+            "  post     — Must-read: novel research, major release, or significant industry event.\n"
+            "  breaking — Rare: industry-earthquake level news only."
         )
 
-    def classify_title(self, title: str) -> Optional[NewsCategory]:
+    def classify_title(self, title: str) -> dict:
         """Ask Ollama to classify a single title."""
         if not self.available:
-            return None
+            return {}
 
         prompt = f"Title: \"{title}\""
 
@@ -84,8 +90,9 @@ class ArticleClassifier:
             "system": self.get_system_prompt(),
             "prompt": prompt,
             "stream": False,
+            "format": "json",
             "options": {
-                "temperature": 0.0,  # Zero for deterministic output
+                "temperature": 0.0,
             }
         }
 
@@ -94,24 +101,24 @@ class ArticleClassifier:
             resp.raise_for_status()
 
             data = resp.json()
-            response_text = data.get("response", "").strip().lower()
-
-            # Clean up the response in case the LLM ignored formatting rules
-            for cat in NewsCategory:
-                if cat.value in response_text:
-                    return cat
-
-            self.log.warning("Ollama returned unparseable category '%s' for '%s'", response_text, title)
-            return None
+            response_text = data.get("response", "").strip()
+            
+            try:
+                parsed = json.loads(response_text)
+                return parsed
+            except json.JSONDecodeError:
+                self.log.warning("Ollama returned invalid JSON '%s' for '%s'", response_text, title)
+                return {}
 
         except requests.RequestException as e:
             self.log.error("Failed to run classification API: %s", e)
-            self.available = False  # Disable for remainder of run
-            return None
+            self.available = False
+            return {}
+
 
     def process_batch(self, articles: list[Article]) -> list[Article]:
         """
-        Classifies a list of articles, returning copies with the `category` populated.
+        Classifies a list of articles, returning copies with the classification populated.
         Fails fast if Ollama is down.
         """
         if not self.available:
@@ -122,16 +129,34 @@ class ArticleClassifier:
         self.log.info("Classifying %d new articles using %s...", len(articles), self.model)
 
         for idx, article in enumerate(articles, 1):
-            category = self.classify_title(article.title)
+            category_data = self.classify_title(article.title)
 
-            # Replace frozen dataclass appropriately
-            classified_article = replace(article, category=category.value if category else None)
+            if category_data:
+                cat = category_data.get("classification")
+                if cat not in ('ignore', 'maybe', 'post', 'breaking'):
+                    cat = 'ignore'  # Failsafe for unexpected values
+
+                # core_topic must never be stored as an empty string — fall back to a
+                # generic label so the UI always has something meaningful to display.
+                core_topic = category_data.get("core_topic") or "Tech"
+
+                classified_article = replace(
+                    article,
+                    category=cat,
+                    core_topic=core_topic,
+                    estimated_impact=category_data.get("estimated_impact", ""),
+                    visual_potential=category_data.get("visual_potential", "")
+                )
+            else:
+                cat = None
+                classified_article = replace(article, category=None)
+
             categorized.append(classified_article)
 
             self.log.debug(
                 "[%d/%d] Classified -> %s (Title: %s)",
                 idx, len(articles),
-                category.value if category else "None",
+                cat or "None",
                 article.title[:40] + "..." if len(article.title) > 40 else article.title
             )
 

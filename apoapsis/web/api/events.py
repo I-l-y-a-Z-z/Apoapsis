@@ -49,7 +49,8 @@ async def event_stream(request: Request, bus: EventBus = Depends(get_bus), db: D
 
                     if event['event'] == 'update_article':
                         # Make this an Out-of-Band swap so it replaces the existing element by ID
-                        html_content = html_content.replace('<article class="article-card"', '<article class="article-card" hx-swap-oob="outerHTML"')
+                        html_content = html_content.replace('<article class="article-card"', '<article class="article-card" hx-swap-oob="outerHTML"') # Fallback if no ID just in case
+                        html_content = html_content.replace('<article class="article-card" id="', '<article class="article-card" hx-swap-oob="outerHTML" id="')
 
                     # Canonical SSE formatting: prepend 'data: ' to every physical newline
                     data_payload = '\n'.join([f"data: {line}" for line in html_content.split('\n')])

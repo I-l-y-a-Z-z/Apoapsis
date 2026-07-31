@@ -157,3 +157,103 @@ button.outline:hover, .button.outline:hover, [role="button"].outline:hover {
     border-color: var(--terminal-subtle);
 }
 
+
+/* ----------------------------------------- */
+/* REPORT / DAILY PLANNER PAGE               */
+/* ----------------------------------------- */
+
+.report-banner {
+    background: #7f1d1d;
+    color: #ffffff;
+    padding: 1rem;
+    border-radius: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.report-plan {
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: var(--terminal-fg);
+}
+.report-plan h1, .report-plan h2, .report-plan h3 {
+    margin-top: 1.5rem;
+    margin-bottom: 0.75rem;
+    color: #f4f4f5;
+}
+.report-plan ul {
+    margin-bottom: 1.5rem;
+    padding-left: 1.5rem;
+}
+.report-plan li {
+    margin-bottom: 0.5rem;
+}
+.report-plan strong {
+    color: #f4f4f5;
+}
+
+.report-tab-strip {
+    display: flex;
+    gap: 1rem;
+    border-bottom: 1px solid var(--terminal-border);
+    margin-bottom: 1rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+}
+.report-tab-strip button {
+    background: transparent;
+    border: none;
+    color: var(--terminal-dim);
+    padding: 0.5rem 0;
+    cursor: pointer;
+    text-transform: uppercase;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+}
+.report-tab-strip button:hover {
+    color: var(--terminal-fg);
+}
+.report-tab-strip button.active {
+    color: var(--terminal-fg);
+    border-bottom: 2px solid var(--terminal-fg);
+    font-weight: bold;
+}
+
+.report-topic-divider {
+    color: var(--terminal-dim);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    margin: 1.5rem 0 0.5rem 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.report-card {
+    background: transparent;
+    border: none;
+    border-bottom: 1px dashed var(--terminal-border);
+    padding: 0.5rem 0;
+    margin-bottom: 0;
+}
+.report-card:last-child {
+    border-bottom: none;
+}
+.report-card-meta {
+    font-size: 0.75rem;
+    color: var(--terminal-dim);
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.visual-star {
+    color: #d97706; /* amber-600 */
+    font-size: 0.75rem;
+}
+
+.skeleton-pulse {
+    color: var(--terminal-dim);
+    animation: skeleton-fade 2s infinite alternate;
+}
+@keyframes skeleton-fade {
+    0% { opacity: 1; }
+    100% { opacity: 0.5; }
+}

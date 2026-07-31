@@ -11,9 +11,10 @@ class ArticleRepository(BaseRepository):
 
     def find_by_id(self, article_id: int) -> Optional[sqlite3.Row]:
         query = '''
-            SELECT a.*, s.name as source 
-            FROM articles a 
-            LEFT JOIN sources s ON a.source_id = s.id 
+            SELECT a.*, s.name as source, uc.name as user_category_name, uc.color as user_category_color, uc.icon as user_category_icon
+            FROM articles a
+            LEFT JOIN sources s ON a.source_id = s.id
+            LEFT JOIN user_categories uc ON a.user_category_id = uc.id
             WHERE a.id = ?
         '''
         return self._fetchone(query, (article_id,))
@@ -30,9 +31,13 @@ class ArticleRepository(BaseRepository):
         query = """
             SELECT
                 a.*,
-                s.name as source
+                s.name as source,
+                uc.name as user_category_name,
+                uc.color as user_category_color,
+                uc.icon as user_category_icon
             FROM articles a
             LEFT JOIN sources s ON a.source_id = s.id
+            LEFT JOIN user_categories uc ON a.user_category_id = uc.id
             WHERE 1=1
         """
         params: List[Any] = []
@@ -116,6 +121,33 @@ class ArticleRepository(BaseRepository):
                     inserted_ids.append(cursor.lastrowid)
         return inserted_ids
 
+    def get_last_24h(self) -> List[dict]:
+        """
+        Return all articles ingested in the last 24 hours as plain dicts.
+
+        Only the fields needed for the daily report are selected.
+        Grouping and JSON serialisation are handled by the service layer.
+        """
+        rows = self._fetchall(
+            """
+            SELECT
+                a.id,
+                a.title,
+                a.url,
+                s.name  AS source,
+                a.llm_category,
+                a.core_topic,
+                a.estimated_impact,
+                a.visual_potential,
+                a.first_seen_at
+            FROM articles a
+            LEFT JOIN sources s ON a.source_id = s.id
+            WHERE a.created_at > datetime('now', '-24 hours')
+            ORDER BY a.first_seen_at DESC
+            """
+        )
+        return [dict(r) for r in rows]
+
     def update_content(self, article_id: int, content: str) -> None:
         self._execute(
             """
@@ -151,3 +183,16 @@ class ArticleRepository(BaseRepository):
     def update_notes(self, article_id: int, notes: str) -> None:
         self._execute("UPDATE articles SET notes = ?, updated_at = datetime('now') WHERE id = ?",
                       (notes, article_id))
+
+    def update_classification(self, article_id: int, category: str, core_topic: str = "", estimated_impact: str = "", visual_potential: str = "") -> None:
+        """Update the LLM categorisation along with advanced fields for an existing article."""
+        sql = '''
+            UPDATE articles 
+            SET llm_category = ?, 
+                core_topic = ?, 
+                estimated_impact = ?, 
+                visual_potential = ?,
+                updated_at = datetime('now')
+            WHERE id = ?
+        '''
+        self._execute(sql, (category, core_topic, estimated_impact, visual_potential, article_id))

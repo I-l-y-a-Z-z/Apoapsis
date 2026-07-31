@@ -12,6 +12,7 @@ from fastapi.templating import Jinja2Templates
 from apoapsis.database.connection import Database
 from apoapsis.database.repositories.article import ArticleRepository
 from apoapsis.database.repositories.category import UserCategoryRepository, LlmCategoryRepository
+from apoapsis.database.repositories.daily_report import DailyReportRepository
 from apoapsis.services.content_service import ContentService
 from apoapsis.web.dependencies import get_db
 
@@ -79,6 +80,27 @@ async def index(
             "current_llm_cat": llm_cat,
             "current_limit": limit,
             "current_search": search,
+            "next_update_seconds": remaining
+        }
+    )
+
+@router.get("/report", response_class=HTMLResponse)
+async def report_page(request: Request, db: Database = Depends(get_db)):
+    with db.session() as conn:
+        repo = DailyReportRepository(conn)
+        report = repo.get_today()
+
+    import time
+    worker = request.app.state.worker
+    now = time.time()
+    remaining = int(worker.next_run_timestamp - now) if worker else 300
+    if remaining < 0: remaining = 300
+
+    return templates.TemplateResponse(request, name=
+        "report.html",
+        context={
+            "request": request,
+            "report": report,
             "next_update_seconds": remaining
         }
     )

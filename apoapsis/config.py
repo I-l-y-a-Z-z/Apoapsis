@@ -15,5 +15,6 @@ class Settings:
     poll_interval: int = int(os.getenv("APOAPSIS_POLL_INTERVAL", "300"))
     ollama_url: str = os.getenv("OLLAMA_URL", "http://localhost:11434")
     ollama_model: str = os.getenv("OLLAMA_MODEL", "llama3.2")
+    gemini_api_key: Optional[str] = os.getenv("GEMINI_API_KEY")
 
 settings = Settings()

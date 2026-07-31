@@ -10,6 +10,10 @@
         <header class="article-meta">
             <span class="badge">{{ article.source }}</span>
             <span style="flex-grow: 1;"></span>
+            
+            {% if article.estimated_impact %}
+            <span class="badge" style="background: var(--terminal-dim); color: var(--terminal-bg); margin-right: 0.5rem;">Impact: {{ article.estimated_impact }}</span>
+            {% endif %}
             <span class="llm-badge category-{{ article.llm_category or 'none' }}">[{{ article.llm_category or 'none' }}]</span>
         </header>
 
@@ -23,6 +27,50 @@
                 {% if article.bookmarked %}[*] Remove Bookmark{% else %}[ ] Bookmark{% endif %}
             </button>
         </div>
+
+
+        <details style="margin-bottom: 2rem; border: 1px solid var(--terminal-border); padding: 1rem; background: rgba(0,0,0,0.2);">
+            <summary style="color: var(--terminal-dim); cursor: pointer;">System Metadata</summary>
+            <div style="margin-top: 1rem; display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 2rem; font-size: 0.85rem; color: var(--terminal-fg);">
+                {% if article.score != 0 %}
+                <strong style="color: var(--terminal-dim);">Score (Voting)</strong>
+                <span>{{ article.score }}</span>
+                {% endif %}
+                
+                <strong style="color: var(--terminal-dim);">Core Topic</strong>
+                <span>{{ article.core_topic or 'N/A' }}</span>
+                
+                <strong style="color: var(--terminal-dim);">Visual Potential</strong>
+                <span>{{ article.visual_potential or 'N/A' }}</span>
+                
+                <strong style="color: var(--terminal-dim);">User Category</strong>
+                <span>{% if article.user_category_name %}<span style="color: {{ article.user_category_color }}">{{ article.user_category_icon }} {{ article.user_category_name }}</span>{% else %}None{% endif %}</span>
+                
+                <strong style="color: var(--terminal-dim);">First Seen</strong>
+                <span>{{ article.first_seen_at }}</span>
+                
+                <strong style="color: var(--terminal-dim);">Created At</strong>
+                <span>{{ article.created_at }}</span>
+                
+                <strong style="color: var(--terminal-dim);">Updated At</strong>
+                <span>{{ article.updated_at }}</span>
+                
+                {% if article.notes %}
+                <strong style="color: var(--terminal-dim);">Notes</strong>
+                <span>{{ article.notes }}</span>
+                {% endif %}
+                
+                {% if article.content_fetched_at %}
+                <strong style="color: var(--terminal-dim);">Content Fetched</strong>
+                <span>{{ article.content_fetched_at }}</span>
+                {% endif %}
+                
+                {% if article.content_fetch_error %}
+                <strong style="color: var(--terminal-dim);">Fetch Error</strong>
+                <span style="color: var(--terminal-error);">{{ article.content_fetch_error }}</span>
+                {% endif %}
+            </div>
+        </details>
 
         <div id="full-content" style="margin-bottom: 2rem;">
             {% if article.content %}

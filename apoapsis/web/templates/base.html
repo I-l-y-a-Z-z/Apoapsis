@@ -13,6 +13,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js" crossorigin="anonymous"></script>
 
     <link rel="stylesheet" href="/static/css/app.css">
+    {% block head %}{% endblock %}
     <style>
         body {
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -127,6 +128,7 @@
 
         <nav>
             <div class="sidebar-header">Global Feed</div>
+            <a href="/report" class="sidebar-link">~/ Daily Report <span style="color: #86efac;">●</span></a>
             <a href="/" class="sidebar-link">~/ All Articles</a>
             <a href="/?llm_cat=post" class="sidebar-link">~/ Category: POST <span style="color: #22c55e;">●</span></a>
             <a href="/?llm_cat=breaking" class="sidebar-link">~/ Category: BREAKING <span style="color: #ef4444;">●</span></a>

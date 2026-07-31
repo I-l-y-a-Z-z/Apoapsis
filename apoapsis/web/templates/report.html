@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="report-container" style="max-width: 1400px; margin: 0 auto; height: 100%; display: flex; flex-direction: column;">
+
+    {% if report %}
+        <!-- BREAKING BANNER -->
+        {% if report.breaking_articles|length > 0 %}
+        <div class="report-banner" style="margin-bottom: 2rem;">
+            <div style="font-weight: bold; margin-bottom: 0.5rem;">🚨 BREAKING — {{ report.breaking_articles|length }} alerts</div>
+            {% for a in report.breaking_articles %}
+                <div style="margin-bottom: 0.25rem;">
+                    [{{ a.core_topic or 'General' }}] <a href="{{ a.url }}" target="_blank" style="color: inherit; text-decoration: none;">{{ a.title }}</a>
+                </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- TWO-COLUMN LAYOUT -->
+        <div class="report-layout" style="flex-grow: 1; overflow: hidden;">
+
+            <!-- LEFT: Command Center -->
+            <div class="report-main" style="height: 100%; overflow-y: auto;">
+                <div style="font-size: 0.85rem; color: #a1a1aa; border-bottom: 1px solid #27272a; padding-bottom: 0.5rem; margin-bottom: 1.5rem; letter-spacing: 0.05em;">DAILY EDITORIAL PLAN</div>
+
+                {% if report.llm_content_plan %}
+                    <div id="plan-content" class="report-plan"
+                         x-data
+                         x-init="$el.innerHTML = marked.parse($el.dataset.raw)"
+                         data-raw="{{ report.llm_content_plan | e }}">
+                    </div>
+                {% else %}
+                    <div class="skeleton-pulse" style="padding: 2rem; border: 1px dashed #27272a;">
+                        [SYS] Generating editorial plan via LLM...
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- RIGHT: Fallback Repository -->
+            <div class="report-sidebar" x-data="{ tab: 'post' }" style="display: flex; flex-direction: column; height: 100%; border-left: 1px solid #27272a; padding-left: 1.5rem;">
+
+                <div class="report-tab-strip">
+                    <button @click="tab = 'post'" :class="tab === 'post' ? 'active' : ''">Post Backups ({{ report.post_articles|length }})</button>
+                    <button @click="tab = 'maybe'" :class="tab === 'maybe' ? 'active' : ''">Maybe ({{ report.maybe_articles|length }})</button>
+                    <button @click="tab = 'ignore'" :class="tab === 'ignore' ? 'active' : ''">Ignored ({{ report.ignore_articles|length }})</button>
+                </div>
+
+                <!-- Tab contents wrapper (scrollable) -->
+                <div style="flex-grow: 1; overflow-y: auto; padding-right: 0.5rem;">
+
+                    <!-- Post Tab -->
+                    <div x-show="tab === 'post'">
+                        {% set ns = namespace(current_topic=None) %}
+                        {% for article in report.post_articles %}
+                            {% if article.core_topic != ns.current_topic %}
+                                {% set ns.current_topic = article.core_topic %}
+                                <div class="report-topic-divider">── {{ ns.current_topic or 'General' }} ──</div>
+                            {% endif %}
+                            {% include "components/report_card.html" %}
+                        {% else %}
+                            <div style="color: #52525b; padding: 1rem 0;">No post candidates today.</div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Maybe Tab -->
+                    <div x-show="tab === 'maybe'" style="display: none;">
+                        {% for article in report.maybe_articles %}
+                            {% include "components/report_card.html" %}
+                        {% else %}
+                            <div style="color: #52525b; padding: 1rem 0;">No conditional candidates today.</div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Ignore Tab -->
+                    <div x-show="tab === 'ignore'" style="display: none;">
+                        {% for article in report.ignore_articles %}
+                            {% include "components/report_card.html" %}
+                        {% else %}
+                            <div style="color: #52525b; padding: 1rem 0;">No ignored articles today.</div>
+                        {% endfor %}
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    {% else %}
+        <!-- 404 STATE -->
+        <div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+            <div style="max-width: 400px;">
+                <h2 style="margin-bottom: 1rem;">No Plan Generated</h2>
+                <p style="color: #a1a1aa; margin-bottom: 2rem;">Today's daily report has not been generated yet. Generation usually takes a minute as it reviews all articles and prompts the LLM.</p>
+
+                <button id="generate-btn"
+                        class="outline"
+                        style="color: var(--terminal-fg); border-color: var(--terminal-border);"
+                        hx-post="/api/report/generate"
+                        hx-swap="none"
+                        hx-on::after-request="this.innerText = '[Generating...]'; this.disabled = true; window._polling = setInterval(()=>location.reload(), 6000)">
+                    [Generate Now]
+                </button>
+            </div>
+        </div>
+    {% endif %}
+
+</div>
+{% endblock %}

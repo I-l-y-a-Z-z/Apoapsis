@@ -45,6 +45,10 @@ class Article:
     source_type: str = "voting"  # "voting" | "editorial"
     normalised_url: str = ""  # populated post-fetch by dedup
     category: str | None = None  # set by future LLM classifier; null in Phase 1
+    core_topic: str | None = None
+    estimated_impact: str | None = None
+    visual_potential: str | None = None
+
 
     def to_dict(self) -> dict:
         return {

@@ -142,23 +142,30 @@ class PipelineService:
             batch_objects = [tup[0] for tup in articles_to_classify]
             classified_articles = self.classifier.process_batch(batch_objects)
 
-            # Map back the result strings to the PK IDs since bulk_upsert doesn't actually UPDATE properly
-            # if we just threw the dataclasses at it without modifying the UPDATE logic
+            # Map back the result strings and new fields to the PK IDs
             classified_pk_map = []
             for i, a in enumerate(classified_articles):
                 stuck_a, pk_id = articles_to_classify[i]
-                if a.category:
-                     classified_pk_map.append((pk_id, a.category))
+                cat_val = a.category or getattr(a, 'classification', None)
+                if cat_val:
+                     classified_pk_map.append((
+                         pk_id, 
+                         cat_val,
+                         getattr(a, 'core_topic', ''),
+                         getattr(a, 'estimated_impact', ''),
+                         getattr(a, 'visual_potential', '')
+                     ))
 
-            # 5. Save updated categories to database
+            # 5. Save classification and advanced fields to database
             with self.db.transaction() as conn:
                 article_repo = ArticleRepository(conn)
 
-                for pk_id, cat in classified_pk_map:
-                    article_repo.update_llm_category(pk_id, cat)
+                for pk_id, cat, topic, impact, visual in classified_pk_map:
+                    article_repo.update_classification(pk_id, cat, topic, impact, visual)
+
 
             # Broadcast update events to UI so the "Classifying..." badge swaps to the real category
-            for pk_id, _ in classified_pk_map:
+            for pk_id, *rest in classified_pk_map:
                 with self.db.session() as read_conn:
                     full_article = dict(ArticleRepository(read_conn).find_by_id(pk_id))
                 self.bus.publish({

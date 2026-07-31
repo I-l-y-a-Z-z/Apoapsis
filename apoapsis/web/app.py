@@ -17,6 +17,7 @@ from .api.articles import router as articles_router
 from .api.events import router as events_router
 from .api.sources import router as sources_router
 from .api.categories import router as categories_router
+from .api.reports import router as reports_router
 
 try:
     # Need to load early for absolute paths if running from module root
@@ -66,5 +67,6 @@ def create_app() -> FastAPI:
     app.include_router(events_router)
     app.include_router(sources_router)
     app.include_router(categories_router)
+    app.include_router(reports_router)
 
     return app
